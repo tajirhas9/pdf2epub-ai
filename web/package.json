@@ -16,13 +16,13 @@
     "node": ">=22.12.0"
   },
   "dependencies": {
-    "@vueuse/core": "15.0.0",
+    "@vueuse/core": "15.1.0",
     "pinia": "4.1.0",
     "vue": "3.5.46",
-    "vue-router": "5.5.1"
+    "vue-router": "5.5.3"
   },
   "devDependencies": {
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@vitejs/plugin-vue": "6.0.11",
     "happy-dom": "21.0.4",
     "json-schema-to-typescript": "16.0.0",
@@ -30,8 +30,8 @@
     "lightningcss": "1.33.0",
     "parse5": "8.1.1",
     "typescript": "6.0.3",
-    "vite": "8.3.8",
-    "vitest": "5.1.1",
+    "vite": "8.4.0",
+    "vitest": "5.1.2",
     "vue-tsc": "3.3.14"
   }
 }
