@@ -82,9 +82,19 @@ class Text:
             if page.words:
                 repair_with_hint(lines, page.words, lang)
             promote_text_figures(page, lines, ctx)
+        previous = ""
         for line in lines:
             if line.script == "latin":
-                line.text = split_glued_words(fix_punct_spacing(line.text), lang)
+                text = fix_punct_spacing(line.text)
+                # A word fragment at a PDF line break is not a glued word.
+                continuation = use_layer and (
+                    (previous.endswith("\u00ad") and text[:1].isalpha())
+                    or (previous.endswith("-") and previous[-2:-1].isalpha() and text[:1].islower())
+                )
+                line.text = split_glued_words(
+                    text, lang, preserve_first=continuation, preserve_last=use_layer and text.endswith(("-", "\u00ad"))
+                )
+            previous = line.text if line.script == "latin" else ""
         page.edge_lines = [
             Word(text=ln.text, bbox=ln.bbox)
             for ln in lines
@@ -228,13 +238,17 @@ def repair_with_hint(lines: list[Line], words: list[Word], lang: str) -> None:
         line.text = " ".join(tokens)
 
 
-def split_glued_words(text: str, lang: str) -> str:
+def split_glued_words(text: str, lang: str, *, preserve_first: bool = False, preserve_last: bool = False) -> str:
     """OCR often drops spaces ('hadgreat', 'Ismaelwasthirteen'). Split an unknown token into known
     words when a dictionary for `lang` is available. Proper nouns and real words are left alone."""
     if is_known("the", lang) is None:
         return text
     out = []
-    for tok in text.split(" "):
+    tokens = text.split(" ")
+    for index, tok in enumerate(tokens):
+        if (preserve_first and index == 0) or (preserve_last and index == len(tokens) - 1):
+            out.append(tok)
+            continue
         m = re.fullmatch(r"(\W*)([^\W\d_]{5,})(\W*)", tok)
         if not m or _zipf(m.group(2), lang) >= 2.5:
             out.append(tok)
