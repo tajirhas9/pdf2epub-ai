@@ -184,6 +184,8 @@ def join_lines(lines: list[str]) -> str:
             continue
         if not out:
             out = line
+        elif out.endswith("\u00ad"):
+            out = out[:-1] + ("" if line[0].isalpha() else " ") + line
         elif re.search(r"[^\W\d_]-$", out) and line[:1].islower():
             out = out[:-1] + line
         else:
