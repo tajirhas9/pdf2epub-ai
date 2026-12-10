@@ -1,6 +1,7 @@
 """`pdf2epub ui` backend: settings API, job options, access control, uploads (no models loaded)."""
 
 import json
+import sys
 import threading
 import tomllib
 import urllib.error
@@ -53,7 +54,8 @@ def test_save_rejects_bad_values_and_keys(cfg):
 def test_api_key_without_keyring_goes_to_private_file(cfg):
     settings_api.save({"set": {"llm.base_url": "https://api.example/v1"}, "api_key": "sk-123"})
     assert tomllib.loads(cfg.read_text())["llm"]["api_key"] == "sk-123"
-    assert oct(cfg.stat().st_mode & 0o777) == "0o600"
+    if sys.platform != "win32":  # no POSIX modes on Windows; the user profile is private by its ACL
+        assert oct(cfg.stat().st_mode & 0o777) == "0o600"
     settings_api.save({"clear_api_key": True})
     assert "api_key" not in tomllib.loads(cfg.read_text())["llm"]
 
