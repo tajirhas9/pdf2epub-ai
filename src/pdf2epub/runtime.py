@@ -90,11 +90,22 @@ def epubcheck_jar(settings: Settings) -> Path | None:
     return jars[-1] if jars else None
 
 
+def java_available() -> bool:
+    """True when `java` on PATH runs. macOS ships /usr/bin/java as a stub that fails when no JRE is installed."""
+    java = shutil.which("java")
+    if not java:
+        return False
+    try:
+        return subprocess.run([java, "-version"], capture_output=True, timeout=30).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def ensure_epubcheck(settings: Settings) -> Path | None:
     """Download epubcheck once (needs Java to run; without Java EPUBs are built but not validated)."""
     if (jar := epubcheck_jar(settings)) is not None:
         return jar
-    if not shutil.which("java"):
+    if not java_available():
         return None
     dest = settings.cache_dir / "epubcheck"
     dest.mkdir(parents=True, exist_ok=True)

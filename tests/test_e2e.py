@@ -2,7 +2,6 @@
 pipeline -> Vue pages -> `vite build --mode epub` -> epubcheck."""
 
 import json
-import shutil
 import zipfile
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from pdf2epub.ingest import open_document
 from pdf2epub.ir import Role
 from pdf2epub.paths import REPO_ROOT
 from pdf2epub.pipeline import Pipeline
+from pdf2epub.runtime import java_available
 from pdf2epub.stages.figures import Figures
 from pdf2epub.stages.layout import Layout
 from pdf2epub.stages.order import ReadingOrder
@@ -155,9 +155,7 @@ def test_vue_pages_written(converted):
 
 
 @pytest.mark.skipif(
-    not (REPO_ROOT / "web" / "node_modules").exists()
-    or not shutil.which("java")
-    or core.epubcheck_jar(Settings()) is None,
+    not (REPO_ROOT / "web" / "node_modules").exists() or not java_available() or core.epubcheck_jar(Settings()) is None,
     reason="needs web/node_modules, java and epubcheck",
 )
 def test_build_epub_valid(converted):

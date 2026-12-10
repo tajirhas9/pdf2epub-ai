@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import time
 from dataclasses import dataclass
@@ -381,9 +380,9 @@ def epubcheck_jar(settings: Settings) -> Path | None:
 
 
 def run_epubcheck(settings: Settings, epub: Path) -> tuple[bool | None, str]:
-    from pdf2epub.runtime import ensure_epubcheck
+    from pdf2epub.runtime import ensure_epubcheck, java_available
 
-    if not shutil.which("java"):
+    if not java_available():
         return None, "Java not found: EPUB built but not validated (install a JRE to enable epubcheck)"
     jar = ensure_epubcheck(settings)
     if not jar:
