@@ -7,8 +7,8 @@ from pdf2epub.textutil import join_lines
 
 def test_digital_text_rejoins_discretionary_hyphen(tmp_path):
     rows = (
-        "The guide has always hadgreat examples of illu\u00ad",
-        "minating ideas that hadgreat value and are fundament\u00ad",
+        "The guide has always had great examples of illu\u00ad",
+        "minating ideas that had great value and are fundament\u00ad",
         "ally important to well-known researchers in this field.",
     )
     words = []

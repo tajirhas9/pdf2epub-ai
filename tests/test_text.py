@@ -16,6 +16,12 @@ def test_split_glued_words():
     assert split_glued_words("Khuzaimah strategically", "en") == "Khuzaimah strategically"
 
 
+def test_split_glued_words_leaves_compounding_languages_alone():
+    for text in ("en runologisk analys av Ingvarsstenarna", "Ingvar den vittfarne"):
+        assert split_glued_words(text, "sv") == text
+    assert split_glued_words("das Wörterbuchregal", "de-DE") == "das Wörterbuchregal"
+
+
 def test_join_lines_dehyphenates():
     assert join_lines(["the penin-", "sula is large", "Well-", "Known"]) == "the peninsula is large Well- Known"
 
