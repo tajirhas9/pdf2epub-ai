@@ -108,13 +108,13 @@ def test_page_stage_saves_each_page_and_resumes_the_rest(tmp_path):
 
 
 def test_pausing_a_parallel_stage_does_not_wait_for_every_page(tmp_path):
+    # Count pages, not seconds: worker start-up time varies a lot between machines.
     ctx = _ctx(tmp_path, workers=2, pause_requested=lambda: True)
-    t = time.perf_counter()
     with pytest.raises(Paused):
-        Slow().run(_doc(12), ctx)
-    assert time.perf_counter() - t < 12 * 0.3 / 2  # remaining pages were cancelled, not run
+        Slow().run(_doc(24), ctx)
     saved = PagePartials(ctx.ir_dir, "slow").load()
-    assert 1 <= len(saved) < 12  # finished pages (incl. the ones in flight) are kept
+    # finished pages (incl. the ones in flight or already queued) are kept; the rest are cancelled
+    assert 1 <= len(saved) < 12
 
 
 def test_pipeline_resumes_after_the_last_checkpoint(tmp_path):
