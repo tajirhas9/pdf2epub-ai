@@ -22,6 +22,11 @@ class RuntimeMissing(RuntimeError):
     pass
 
 
+def npm_exe() -> str:
+    """npm's full path: on Windows it is npm.cmd, which subprocess cannot find from the bare name."""
+    return shutil.which("npm") or "npm"
+
+
 def node_version() -> tuple[int, int] | None:
     node = shutil.which("node")
     if not node:
@@ -75,7 +80,7 @@ def ensure_web(settings: Settings) -> Path:
     if not (web / "node_modules" / ".package-lock.json").exists():
         # quiet unless it fails (npm prints update notices and progress otherwise)
         proc = subprocess.run(
-            ["npm", "ci", "--no-audit", "--no-fund", "--loglevel=error"], cwd=web, capture_output=True, text=True
+            [npm_exe(), "ci", "--no-audit", "--no-fund", "--loglevel=error"], cwd=web, capture_output=True, text=True
         )
         if proc.returncode != 0:
             raise RuntimeMissing(

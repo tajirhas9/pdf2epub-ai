@@ -34,7 +34,7 @@ class Rasterize(PageStage):
         if page.kind == PageKind.IMAGE:
             page.dpi = page.dpi or 150.0
         img.save(out, compress_level=1)
-        page.image = ImageRef(path=str(out.relative_to(ctx.book_dir)), width=img.width, height=img.height)
+        page.image = ImageRef(path=out.relative_to(ctx.book_dir).as_posix(), width=img.width, height=img.height)
         return page
 
 
