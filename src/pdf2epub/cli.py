@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import subprocess
+import sys
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -338,7 +339,23 @@ def review(
     console.print(f"[green]✓[/] {summary['text']}", highlight=False)
 
 
+def _group_popen_kwargs() -> dict:
+    """Start a child in its own process group, so _stop_group also stops what it starts (vite under npm)."""
+    if sys.platform == "win32":
+        return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}
+    return {"start_new_session": True}
+
+
 def _stop_group(proc: subprocess.Popen) -> None:
+    if sys.platform == "win32":  # no process groups to signal: end the whole tree
+        if proc.poll() is None:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        return
+
     import signal
 
     try:
@@ -425,7 +442,7 @@ def dev(
         ],
         cwd=web,
         env=core.web_env(settings, book_dir),
-        start_new_session=True,  # own process group: stopping it also stops vite under npm
+        **_group_popen_kwargs(),  # own process group: stopping it also stops vite under npm
         stdin=subprocess.DEVNULL,  # vite's key shortcuts would read the terminal and get SIGTTIN-stopped
     )
     try:
