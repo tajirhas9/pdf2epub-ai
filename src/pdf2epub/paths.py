@@ -5,7 +5,7 @@ Two layouts:
   stays inside the repo (.venv, .cache, work/, out/, .env/.env.local) — one folder to delete.
 - **installed** (uv tool / pipx / Docker): per-user OS locations
     config  ~/.config/pdf2epub/config.toml        (macOS: ~/Library/Application Support/pdf2epub,
-                                                   Windows: %APPDATA%\\pdf2epub)
+                                                   Windows: %LOCALAPPDATA%\\pdf2epub)
     cache   ~/.cache/pdf2epub/                     models, browser, epubcheck, fonts, web deps, work/
     output  current directory
   `pdf2epub uninstall` removes cache + config (+ the stored API key).
