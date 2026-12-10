@@ -85,7 +85,7 @@ def save_image(crop: Image.Image, out_dir, name: str, ctx: Context) -> ImageRef:
         crop.save(path, quality=90, optimize=True)
     else:
         crop.save(path, optimize=True)
-    return ImageRef(path=str(path.relative_to(ctx.book_dir)), width=crop.width, height=crop.height)
+    return ImageRef(path=path.relative_to(ctx.book_dir).as_posix(), width=crop.width, height=crop.height)
 
 
 def _is_photo(im: Image.Image) -> bool:
