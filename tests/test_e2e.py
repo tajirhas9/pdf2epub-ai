@@ -28,7 +28,16 @@ from pdf2epub.stages.text import Text
 from tests.test_spreads import synthetic_picture
 
 W, H = 450, 660
-ARABIC_FONT = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
+# Any TrueType font with Arabic glyphs, for the Arabic line on page 4.
+ARABIC_FONT_CANDIDATES = [
+    Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),  # Debian/Ubuntu (CI)
+    Path("/usr/share/fonts/dejavu/DejaVuSans.ttf"),  # Fedora/Arch
+    REPO_ROOT / ".cache/fonts/Amiri-Regular.ttf",  # downloaded by the converter / scripts/setup.sh
+    Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf"),  # macOS
+    Path("/Library/Fonts/Arial Unicode.ttf"),  # macOS
+]
+ARABIC_FONT = next((f for f in ARABIC_FONT_CANDIDATES if f.exists()), None)
+pytestmark = pytest.mark.skipif(ARABIC_FONT is None, reason="needs a font with Arabic glyphs (e.g. DejaVu Sans)")
 BODY = (
     "Thanks to its geographical position, the peninsula has always had great strategic importance. "
     "Considering its internal features, it comprises mostly deserts and arid areas, which made it "
@@ -73,7 +82,7 @@ def make_pdf(path: Path, tmp: Path) -> dict:
             text((60, 440, 390, 520), BODY, "text")
         else:
             text((60, 60, 400, 200), BODY, "text")
-            text((60, 220, 400, 250), "فلما أسلما وتله للجبين", "text", 12, ARABIC_FONT, "dejavu")
+            text((60, 220, 400, 250), "فلما أسلما وتله للجبين", "text", 12, ARABIC_FONT, "arabic")
         boxes[i] = regions
     doc.save(path)
     return boxes
