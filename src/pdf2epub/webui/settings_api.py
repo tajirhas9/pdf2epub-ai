@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import shutil
 from functools import cache
 from typing import Any
 
@@ -235,7 +234,7 @@ def _paddle() -> dict:
 
 def system() -> dict:
     """What the conversion needs, for the setup checklist."""
-    from pdf2epub.runtime import NODE_MIN, node_version
+    from pdf2epub.runtime import NODE_MIN, java_available, node_version
 
     if not _device().get("paddle"):
         _device.cache_clear()  # "Check again" after installing it
@@ -246,7 +245,7 @@ def system() -> dict:
         "node": ".".join(map(str, node)) if node else None,
         "node_ok": bool(node and node >= NODE_MIN),
         "node_min": ".".join(map(str, NODE_MIN)),
-        "java": shutil.which("java") is not None,
+        "java": java_available(),
         "models": models,
         **_device(),
         **_paddle(),
