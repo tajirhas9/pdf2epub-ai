@@ -307,6 +307,7 @@ class OpenAICompatClient:
         while True:
             attempt += 1
             budget = self._max_out
+            shape = self._request_shape()
             kwargs: dict = {"model": model, "messages": messages}
             if (fmt := self._response_format(schema, name)) is not None:
                 kwargs["response_format"] = fmt
@@ -334,6 +335,8 @@ class OpenAICompatClient:
                     raise LLMUnavailable(f"{name}: cannot reach {self.s.base_url}: {e}") from e
                 raise LLMUnavailable(f"{name}: {self.s.base_url} is not answering: {_server_message(e)}") from e
             except openai.BadRequestError as e:
+                if self._request_shape() != shape:
+                    continue  # a parallel request already learned what the provider rejects: resend as now
                 if self._adjust(_server_message(e), budget, name, reasoning):
                     continue
                 raise LLMError(f"{name}: request rejected by provider: {_server_message(e)}") from e
@@ -351,7 +354,9 @@ class OpenAICompatClient:
                     raise LLMUnavailable(f"{name}: {self.s.base_url} refused the request (403): {msg}") from e
                 if e.status_code == 404:
                     raise LLMUnavailable(f"{name}: model {model!r} not found at {self.s.base_url}: {msg}") from e
-                if e.status_code == 422 and self._adjust(msg, budget, name, reasoning):
+                if e.status_code == 422 and (
+                    self._request_shape() != shape or self._adjust(msg, budget, name, reasoning)
+                ):
                     continue
                 raise LLMError(f"{name}: provider error {e.status_code}: {msg}") from e
             choice = resp.choices[0]
@@ -452,6 +457,17 @@ class OpenAICompatClient:
     def _reasoning_body(self, mode: str) -> dict:
         """The server's fields for llm.reasoning / llm.glyph_reasoning ("default": none)."""
         return self._profile().reasoning_fields(mode) if self._send_reasoning else {}
+
+    def _request_shape(self) -> tuple:
+        """The learned request options. They only ever narrow, so a change means another request
+        (pages are reviewed in parallel) hit and fixed a rejection while this one was in flight."""
+        return (
+            self._json_mode,
+            self._send_temperature,
+            self._max_tokens_field,
+            self._send_reasoning,
+            self._send_cache_hints,
+        )
 
     def _degrade(self, error: str, reasoning: str = "default") -> bool:
         """Drop an unsupported feature after a 400. Returns True when a retry makes sense."""
