@@ -328,3 +328,35 @@ def test_rejected_cache_hint_is_dropped(monkeypatch):
     client, calls = _client_with([err, _reply('{"a": 1}')], server="llamacpp")
     assert _ask(client) == {"a": 1}
     assert calls[0]["extra_body"] == {"cache_prompt": True} and "extra_body" not in calls[1]
+
+
+def test_parallel_requests_share_a_learned_rejection():
+    """Two pages in flight both hit "temperature" 400: the first drops it, the second must resend, not fail."""
+    import asyncio
+
+    import openai
+
+    from pdf2epub.llm.client import OpenAICompatClient
+
+    client = OpenAICompatClient(LLMSettings(_env_file=None, model="m", json_mode="auto"))
+    client._server = client._profile()
+    calls = []
+    both_sent = asyncio.Event()
+
+    async def create(**kwargs):
+        calls.append(kwargs)
+        if "temperature" in kwargs:
+            if sum("temperature" in c for c in calls) == 2:
+                both_sent.set()
+            await both_sent.wait()  # both requests are in flight before either answer arrives
+            raise _status_error(openai.BadRequestError, 400, "`temperature` is deprecated for this model.")
+        return _reply('{"a": 1}')
+
+    client._client.chat.completions.create = create
+
+    async def two_pages():
+        pages = (client.complete_json("sys", "json please", [], {"type": "object"}, "t") for _ in range(2))
+        return await asyncio.wait_for(asyncio.gather(*pages), 5)  # fail, don't hang, if only one sends it
+
+    assert asyncio.run(two_pages()) == [{"a": 1}, {"a": 1}]
+    assert client._json_mode == "json_schema"  # the second rejection did not also degrade something else
