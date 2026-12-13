@@ -154,11 +154,11 @@ def test_pipeline_ir(converted):
 
 def test_vue_pages_written(converted):
     _, _, ctx = converted
-    v1 = (ctx.book_dir / "pages" / "p0001.vue").read_text()
+    v1 = (ctx.book_dir / "pages" / "p0001.vue").read_text(encoding="utf-8")
     assert "<NoteRef" in v1 and "Location and Nature" not in v1
-    v2 = (ctx.book_dir / "pages" / "p0002.vue").read_text()
+    v2 = (ctx.book_dir / "pages" / "p0002.vue").read_text(encoding="utf-8")
     assert 'layout="spread"' in v2
-    book = json.loads((ctx.book_dir / "book.json").read_text())
+    book = json.loads((ctx.book_dir / "book.json").read_text(encoding="utf-8"))
     assert len([a for a in book["assets"] if a.startswith("img/")]) == 1
     assert "fonts/Amiri-Regular.ttf" in book["assets"]  # Arabic text -> embedded font
 
@@ -182,5 +182,5 @@ def test_build_epub_valid(converted):
     assert 'dir="rtl"' in text and "geographical" in text
     assert "Location and Nature of Arab Tribes" not in text  # running header removed
     assert text.count("<img") == 1  # spread shown once
-    report = json.loads(res.report.read_text())
+    report = json.loads(res.report.read_text(encoding="utf-8"))
     assert report["epubcheck"]["valid"] is True

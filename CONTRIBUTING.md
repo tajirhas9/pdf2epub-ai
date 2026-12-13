@@ -80,6 +80,10 @@ off (see [below](#developer-certificate-of-origin)): `git commit -s`.
   them, not make them up.
 - **Keep `pdf2epub eval` free of regressions** when tuning thresholds or prompts.
 - **No secrets in logs.** API keys must never be printed, logged or written to work files.
+- **Name the encoding.** Every text file read or write, and every `subprocess` call with `text=True`,
+  passes `encoding="utf-8"`: without it Windows uses its ANSI code page and fails on other text. CI
+  runs pytest with `PYTHONWARNDEFAULTENCODING=1`, which turns a missing encoding into a test failure;
+  set it locally to check.
 
 ## Pull requests
 

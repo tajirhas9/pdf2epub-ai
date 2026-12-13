@@ -32,7 +32,13 @@ def run(home: Path, *args: str, env_extra: dict | None = None, cwd: Path | None 
         **(env_extra or {}),
     )
     return subprocess.run(
-        [sys.executable, "-m", "pdf2epub.cli", *args], env=env, cwd=cwd or home, capture_output=True, text=True
+        [sys.executable, "-m", "pdf2epub.cli", *args],
+        env=env,
+        cwd=cwd or home,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
 
 
@@ -58,7 +64,7 @@ def test_init_config_and_uninstall(tmp_path):
         env_extra={"MY_KEY": "sk-secret-123"},
     )
     assert r.returncode == 0, r.stderr + r.stdout
-    data = tomllib.loads(cfg.read_text())
+    data = tomllib.loads(cfg.read_text(encoding="utf-8"))
     assert data["llm"]["base_url"] == "https://api.openai.com/v1"
     assert data["llm"]["model"] == "gpt-test"
     assert data["llm"]["api_key"] == "sk-secret-123"  # no keyring -> file fallback
@@ -77,11 +83,11 @@ def test_init_config_and_uninstall(tmp_path):
     assert run(home, "config", "set", "langs", "en,ar").returncode == 0
     assert run(home, "config", "set", "llm.enabled", "false").returncode == 0
     assert run(home, "config", "set", "nope", "1").returncode != 0
-    data = tomllib.loads(cfg.read_text())
+    data = tomllib.loads(cfg.read_text(encoding="utf-8"))
     assert data["langs"] == ["en", "ar"] and data["llm"]["enabled"] is False
 
     # per-folder override and env precedence
-    (home / "pdf2epub.toml").write_text('[llm]\nmodel = "folder-model"\n')
+    (home / "pdf2epub.toml").write_text('[llm]\nmodel = "folder-model"\n', encoding="utf-8")
     eff = run(home, "config", "show", "--all").stdout
     assert 'model = "folder-model"' in eff
     eff = run(home, "config", "show", "--all", env_extra={"LLM_MODEL": "env-model"}).stdout

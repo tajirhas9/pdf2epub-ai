@@ -274,7 +274,7 @@ def _finish(settings: Settings, book_dir: Path, res, t0: float) -> None:
     if VERBOSE and doc:
         stats = book_dir / "stats.json"
         if stats.exists():
-            console.print(_timings_table(json.loads(stats.read_text()), pages))
+            console.print(_timings_table(json.loads(stats.read_text(encoding="utf-8")), pages))
     if cleanup_after_build(book_dir, res.valid is not False, settings.keep_work):
         console.print("[dim]intermediate files removed[/]")
     else:
@@ -598,7 +598,7 @@ def schema(out: Path | None = None) -> None:
 
     text = json.dumps(Document.model_json_schema(), indent=1)
     if out:
-        out.write_text(text)
+        out.write_text(text, encoding="utf-8")
     else:
         print(text)
 

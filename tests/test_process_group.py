@@ -18,7 +18,13 @@ PARENT = (
 
 def alive(pid: int) -> bool:
     if sys.platform == "win32":  # os.kill(pid, 0) would terminate the process on Windows
-        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+        out = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}", "/NH"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        ).stdout
         return str(pid) in out.split()
     try:
         os.kill(pid, 0)
@@ -26,7 +32,7 @@ def alive(pid: int) -> bool:
         return False
     # an exited child of ours that nobody reaped yet still has a pid: count zombies as gone
     try:
-        with open(f"/proc/{pid}/stat") as f:
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as f:
             return f.read().split(")")[-1].split()[0] != "Z"
     except OSError:
         return True
@@ -42,7 +48,14 @@ def wait_gone(pid: int, timeout: float = 10) -> bool:
 
 
 def test_stop_group_stops_the_whole_tree():
-    proc = subprocess.Popen([sys.executable, "-c", PARENT], stdout=subprocess.PIPE, text=True, **_group_popen_kwargs())
+    proc = subprocess.Popen(
+        [sys.executable, "-c", PARENT],
+        stdout=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        **_group_popen_kwargs(),
+    )
     child = int(proc.stdout.readline())
     assert alive(child)
 

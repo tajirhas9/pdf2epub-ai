@@ -89,7 +89,7 @@ def _toml_sources(settings_cls, table: str | None = None) -> tuple[PydanticBaseS
 class LLMSettings(BaseSettings):
     """Any OpenAI-compatible endpoint: OpenAI, Gemini, OpenRouter, DeepSeek, Ollama, LM Studio, llama.cpp…"""
 
-    model_config = SettingsConfigDict(env_prefix="LLM_", env_file=_dotenv(), extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="LLM_", env_file=_dotenv(), env_file_encoding="utf-8", extra="ignore")
 
     base_url: str = "http://localhost:8080/v1"
     model: str = ""  # empty: the server's only/first model (local servers); cloud providers need a name
@@ -163,7 +163,9 @@ class LLMSettings(BaseSettings):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="PDF2EPUB_", env_file=_dotenv(), extra="ignore")
+    model_config = SettingsConfigDict(
+        env_prefix="PDF2EPUB_", env_file=_dotenv(), env_file_encoding="utf-8", extra="ignore"
+    )
 
     work_dir: Path = LOC.work_dir
     out_dir: Path = LOC.out_dir

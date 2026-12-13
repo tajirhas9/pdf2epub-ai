@@ -82,7 +82,7 @@ def test_choose_overrides_and_unsupported_platform():
 
 
 def test_extras_pins_match_build_table():
-    py = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text())
+    py = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
     extras = py["project"]["optional-dependencies"]
     by_key = {b.key: b for b in BUILDS}
     assert extras["cpu"] == [by_key["cpu"].spec]

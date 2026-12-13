@@ -77,15 +77,15 @@ def test_atomic_write_and_corrupt_checkpoint_is_ignored(tmp_path):
     f = tmp_path / "a" / "x.json"
     atomic_write_text(f, '{"a": 1}')
     atomic_write_text(f, '{"a": 2}')
-    assert json.loads(f.read_text()) == {"a": 2}
+    assert json.loads(f.read_text(encoding="utf-8")) == {"a": 2}
     assert [p.name for p in f.parent.iterdir()] == ["x.json"]  # no temp files left behind
 
     ctx = _ctx(tmp_path)
     save_checkpoint(_doc(2), ctx, "text")
     assert load_checkpoint(ctx).pages[1].index == 1
-    (ctx.ir_dir / "text.json").write_text('{"id": "b", "pag')  # cut short by a power cut
+    (ctx.ir_dir / "text.json").write_text('{"id": "b", "pag', encoding="utf-8")  # cut short by a power cut
     assert load_checkpoint(ctx) is None
-    (ctx.ir_dir / "latest.json").write_text("{")
+    (ctx.ir_dir / "latest.json").write_text("{", encoding="utf-8")
     assert load_checkpoint(ctx) is None
 
 
@@ -256,7 +256,7 @@ def fake_review(monkeypatch):
             raise LLMUnavailable("page_review: cannot reach http://localhost:8080/v1")
         calls.append(p.index)
         p.flags = [*p.flags, "review:ok"]
-        return [{"page": p.index + 1, "status": "applied", "reason": "fix", "op": {"op": "text"}}]
+        return [{"page": p.index + 1, "status": "applied", "reason": "fix \u25a1", "op": {"op": "text"}}]
 
     async def none(*a, **k):
         return None
@@ -292,8 +292,9 @@ def test_review_pauses_when_the_llm_goes_away_and_resumes(tmp_path, fake_review)
     summary = asyncio.run(run_review(settings, ctx.book_dir, None))
     assert calls == [0, 1, 2, 3, 4]  # pages 1-2 were not reviewed twice
     assert summary["pages"] == 5 and summary["applied"] == 5
-    log = (ctx.book_dir / "llm" / "ops-log.jsonl").read_text().splitlines()
+    log = (ctx.book_dir / "llm" / "ops-log.jsonl").read_text(encoding="utf-8").splitlines()
     assert sorted(json.loads(x)["page"] for x in log) == [1, 2, 3, 4, 5]
+    assert all(json.loads(x)["reason"] == "fix \u25a1" for x in log)  # #36: not the ANSI code page on Windows
     doc = load_checkpoint(ctx)
     assert all("review:ok" in p.flags for p in doc.pages)
     assert not (ctx.ir_dir / "partial").exists() and not (ctx.ir_dir / "review-pre.json").exists()

@@ -229,7 +229,7 @@ def test_usage_is_recorded_per_call(tmp_path):
     t = client.usage["page_review"]
     assert t["requests"] == 2 and t["prompt_tokens"] == 1200 and t["completion_tokens"] == 300
     assert t["prompt_ms"] == 4000.0 and t["cached_prompt_tokens"] == 0  # server timings win over usage
-    lines = (tmp_path / "usage.jsonl").read_text().splitlines()
+    lines = (tmp_path / "usage.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 2 and json.loads(lines[0])["call"] == "page_review"
     assert "2 requests" in client.usage_summary()
 
@@ -276,6 +276,17 @@ def test_rejected_reasoning_field_is_dropped(monkeypatch):
     client, calls = _client_with([err, _reply('{"a": 1}')], base_url="https://x.ai/v1", api_key="k", reasoning="low")
     assert _ask(client) == {"a": 1}
     assert calls[0]["extra_body"] == {"reasoning_effort": "low"} and "extra_body" not in calls[1]
+
+
+def test_cache_entry_in_the_windows_code_page_is_a_miss(tmp_path):
+    from pdf2epub.llm.client import OpenAICompatClient
+
+    c = OpenAICompatClient(LLMSettings(_env_file=None, model="m"), cache_dir=tmp_path)
+    c._cache_put("k", {"text": "café \u25a1"})
+    assert c._cache_get("k") == {"text": "café \u25a1"}
+    (tmp_path / "k.json").write_bytes('{"text": "café"}'.encode("cp1252"))  # written before #36
+    assert c._cache_get("k") is None
+    assert c._cache_get("missing") is None
 
 
 def test_reasoning_mode_has_its_own_cache_entry(tmp_path):

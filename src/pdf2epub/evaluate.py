@@ -51,7 +51,7 @@ def evaluate_one(spec_path: Path, settings: Settings, llm: bool) -> dict:
     from pdf2epub.ir import Role, SpreadStatus
     from pdf2epub.pipeline import load_checkpoint
 
-    spec = json.loads(spec_path.read_text())
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
     pdf = REPO_ROOT / spec["pdf"]
     if not pdf.exists():
         return {"doc": spec_path.stem, "skipped": f"missing {spec['pdf']}"}
@@ -109,9 +109,11 @@ def run_eval(settings: Settings, llm: bool = False, only: str | None = None) -> 
     out_dir = EVAL_DIR / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
     previous = sorted(out_dir.glob("*.json"))
-    prev = json.loads(previous[-1].read_text()) if previous else None
+    prev = json.loads(previous[-1].read_text(encoding="utf-8")) if previous else None
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    (out_dir / f"{stamp}.json").write_text(json.dumps({"llm": llm, "results": results}, indent=1, ensure_ascii=False))
+    (out_dir / f"{stamp}.json").write_text(
+        json.dumps({"llm": llm, "results": results}, indent=1, ensure_ascii=False), encoding="utf-8"
+    )
     return results, prev
 
 

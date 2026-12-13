@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import locale
 import re
 from pathlib import Path
 
@@ -76,7 +77,7 @@ class VuePageWriter:
         if not locked:
             body = self.render(page)
             sha = hashlib.sha256(body.encode()).hexdigest()[:16]
-            path.write_text(f"<!-- pdf2epub:sha={sha} -->\n{body}")
+            path.write_text(f"<!-- pdf2epub:sha={sha} -->\n{body}", encoding="utf-8")
         self.write_meta(page, locked)
         return not locked
 
@@ -211,7 +212,7 @@ class VuePageWriter:
                 for b in page.blocks
             ],
         }
-        (self.meta_dir / f"{page_key(page)}.json").write_text(json.dumps(meta, ensure_ascii=False))
+        (self.meta_dir / f"{page_key(page)}.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
 
     def write_book_json(self) -> None:
         assets: list[str] = []
@@ -234,13 +235,16 @@ class VuePageWriter:
             "assets": list(dict.fromkeys(assets)),
             "pages": [{"key": page_key(p), "label": page_label(p)} for p in self.doc.pages],
         }
-        (self.book_dir / "book.json").write_text(json.dumps(book, ensure_ascii=False, indent=1))
+        (self.book_dir / "book.json").write_text(json.dumps(book, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def is_hand_edited(path: Path) -> bool:
     if not path.exists():
         return False
-    raw = path.read_text()
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:  # written before #36 in the Windows ANSI code page
+        raw = path.read_text(encoding=locale.getpreferredencoding(False), errors="replace")
     m = HEADER_RE.match(raw)
     if not m:
         return True  # no header: authored by hand

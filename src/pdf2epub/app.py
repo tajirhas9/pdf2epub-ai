@@ -60,7 +60,9 @@ def make_context(
 
     def progress(stage: str, done: int, total: int) -> None:
         # live workbench (vite plugin watches this file) + terminal
-        progress_file.write_text(json.dumps({"stage": stage, "done": done, "total": total, "t": time.time()}))
+        progress_file.write_text(
+            json.dumps({"stage": stage, "done": done, "total": total, "t": time.time()}), encoding="utf-8"
+        )
         if reporter is not None:
             reporter.advance(stage, done, total)
 
@@ -332,7 +334,9 @@ def write_pages(doc: Document, ctx: Context) -> dict[str, list[str]]:
     if rep:
         locked = len(result["locked"])
         rep.done("codegen", f"{locked} hand-edited pages kept" if locked else "")
-    (ctx.book_dir / "progress.json").write_text(json.dumps({"stage": "done", "done": 1, "total": 1, "t": time.time()}))
+    (ctx.book_dir / "progress.json").write_text(
+        json.dumps({"stage": "done", "done": 1, "total": 1, "t": time.time()}), encoding="utf-8"
+    )
     return result
 
 
@@ -390,7 +394,7 @@ def run_epubcheck(settings: Settings, epub: Path) -> tuple[bool | None, str]:
         return None, "epubcheck could not be downloaded: EPUB built but not validated"
     # -Duser.home: without a passwd entry (docker --user) Java falls back to "?" and writes a cache dir there.
     cmd = ["java", f"-Duser.home={Path.home()}", "-jar", str(jar), str(epub)]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     return proc.returncode == 0, (proc.stdout + proc.stderr).strip()
 
 
@@ -404,7 +408,7 @@ def build(settings: Settings, book_dir: Path, out: Path | None = None, reporter=
     from pdf2epub.runtime import npm_exe
 
     t = time.perf_counter()
-    book = json.loads((book_dir / "book.json").read_text())
+    book = json.loads((book_dir / "book.json").read_text(encoding="utf-8"))
     out = (out.expanduser() if out else settings.out_dir / f"{book['id']}.epub").resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     if reporter:
@@ -416,6 +420,8 @@ def build(settings: Settings, book_dir: Path, out: Path | None = None, reporter=
         env={**web_env(settings, book_dir, out), "VITE_CONFIG_NATIVE_IGNORE_WARNING": "true"},
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if proc.returncode != 0 or not out.exists():
         if reporter:
@@ -433,7 +439,7 @@ def build(settings: Settings, book_dir: Path, out: Path | None = None, reporter=
         else:
             reporter.fail("validate", "problems found (see report)")
     report = out.with_suffix(".report.json")
-    report.write_text(json.dumps(build_report(book_dir, valid, output), indent=1, ensure_ascii=False))
+    report.write_text(json.dumps(build_report(book_dir, valid, output), indent=1, ensure_ascii=False), encoding="utf-8")
     if valid is not False and (book_dir / "run.json").exists():
         from pdf2epub.resume import write_run
 
@@ -457,17 +463,17 @@ def build_report(book_dir: Path, valid: bool | None, epubcheck_output: str) -> d
     report: dict = {"epubcheck": {"valid": valid, "output": epubcheck_output[-4000:]}}
     stats = book_dir / "stats.json"
     if stats.exists():
-        report["timings"] = json.loads(stats.read_text())
+        report["timings"] = json.loads(stats.read_text(encoding="utf-8"))
     ops = book_dir / "llm" / "ops-log.jsonl"
     if ops.exists():
-        lines = [json.loads(line) for line in ops.read_text().splitlines() if line.strip()]
+        lines = [json.loads(line) for line in ops.read_text(encoding="utf-8").splitlines() if line.strip()]
         report["llm"] = {
             "applied": sum(1 for x in lines if x.get("status") == "applied"),
             "rejected": sum(1 for x in lines if x.get("status") == "rejected"),
         }
     flags: dict[str, int] = {}
     for meta in sorted((book_dir / "meta").glob("*.json")):
-        for f in json.loads(meta.read_text()).get("flags", []):
+        for f in json.loads(meta.read_text(encoding="utf-8")).get("flags", []):
             key = f.split(":")[0]
             flags[key] = flags.get(key, 0) + 1
     report["page_flags"] = flags
@@ -475,4 +481,4 @@ def build_report(book_dir: Path, valid: bool | None, epubcheck_output: str) -> d
 
 
 def save_stats(ctx: Context) -> None:
-    (ctx.book_dir / "stats.json").write_text(json.dumps(ctx.stats, indent=1))
+    (ctx.book_dir / "stats.json").write_text(json.dumps(ctx.stats, indent=1), encoding="utf-8")

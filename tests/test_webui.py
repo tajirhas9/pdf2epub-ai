@@ -32,13 +32,13 @@ def test_state_exposes_provider_default_model(cfg):
 
 def test_save_writes_typed_values_and_removes_empty_ones(cfg):
     settings_api.save({"set": {"langs": ["en", "ar"], "llm.concurrency": "3", "llm.model": "m1", "use_gpu": False}})
-    data = tomllib.loads(cfg.read_text())
+    data = tomllib.loads(cfg.read_text(encoding="utf-8"))
     assert data["langs"] == ["en", "ar"]
     assert data["llm"] == {"concurrency": 3, "model": "m1"}
     assert data["use_gpu"] is False
 
     settings_api.save({"set": {"llm.model": "", "langs": []}, "unset": ["use_gpu"]})
-    data = tomllib.loads(cfg.read_text())
+    data = tomllib.loads(cfg.read_text(encoding="utf-8"))
     assert "langs" not in data and "use_gpu" not in data
     assert data["llm"] == {"concurrency": 3}
 
@@ -53,16 +53,16 @@ def test_save_rejects_bad_values_and_keys(cfg):
 
 def test_api_key_without_keyring_goes_to_private_file(cfg):
     settings_api.save({"set": {"llm.base_url": "https://api.example/v1"}, "api_key": "sk-123"})
-    assert tomllib.loads(cfg.read_text())["llm"]["api_key"] == "sk-123"
+    assert tomllib.loads(cfg.read_text(encoding="utf-8"))["llm"]["api_key"] == "sk-123"
     if sys.platform != "win32":  # no POSIX modes on Windows; the user profile is private by its ACL
         assert oct(cfg.stat().st_mode & 0o777) == "0o600"
     settings_api.save({"clear_api_key": True})
-    assert "api_key" not in tomllib.loads(cfg.read_text())["llm"]
+    assert "api_key" not in tomllib.loads(cfg.read_text(encoding="utf-8"))["llm"]
 
 
 def test_ocr_engine_is_editable_and_validated(cfg):
     settings_api.save({"set": {"ocr_engine": "paddle"}})
-    assert tomllib.loads(cfg.read_text())["ocr_engine"] == "paddle"
+    assert tomllib.loads(cfg.read_text(encoding="utf-8"))["ocr_engine"] == "paddle"
     with pytest.raises(ValueError, match="ocr_engine"):
         settings_api.save({"set": {"ocr_engine": "tesseract"}})
 
@@ -143,7 +143,7 @@ def server(tmp_path, monkeypatch):
     monkeypatch.setattr(JobRunner, "warm_up", lambda self: None)  # don't load OCR models in tests
     dist = tmp_path / "dist"
     dist.mkdir()
-    (dist / "ui.html").write_text("<!doctype html><title>ui</title>")
+    (dist / "ui.html").write_text("<!doctype html><title>ui</title>", encoding="utf-8")
     srv, app = make_server("127.0.0.1", 0, dist, Settings(work_dir=tmp_path / "work"))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}", app
@@ -240,7 +240,7 @@ def test_installed_layout_serves_packaged_ui_without_node(tmp_path, monkeypatch)
 
     dist = tmp_path / "dist"
     dist.mkdir()
-    (dist / "ui.html").write_text("<!doctype html>")
+    (dist / "ui.html").write_text("<!doctype html>", encoding="utf-8")
     monkeypatch.setattr(server, "PACKAGED_UI", dist)
     monkeypatch.setattr("pdf2epub.paths.locations", lambda: type("L", (), {"checkout": False})())
     monkeypatch.setattr("shutil.which", lambda name: None)  # no node/npm on PATH

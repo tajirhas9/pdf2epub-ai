@@ -22,7 +22,7 @@ def config_path() -> Path:
 
 def read(path: Path | None = None) -> dict:
     path = path or config_path()
-    return tomllib.loads(path.read_text()) if path.exists() else {}
+    return tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 def _sync(table: Any, data: dict) -> None:
@@ -43,10 +43,10 @@ def _sync(table: Any, data: dict) -> None:
 def write(data: dict, path: Path | None = None) -> Path:
     path = path or config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    doc = tomlkit.parse(path.read_text()) if path.exists() else tomlkit.document()
+    doc = tomlkit.parse(path.read_text(encoding="utf-8")) if path.exists() else tomlkit.document()
     _sync(doc, data)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(tomlkit.dumps(doc))
+    tmp.write_text(tomlkit.dumps(doc), encoding="utf-8")
     os.chmod(tmp, 0o600)  # may hold an API key when no keyring is available
     tmp.replace(path)
     return path
