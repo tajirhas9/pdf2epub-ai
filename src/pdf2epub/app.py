@@ -401,6 +401,8 @@ class BuildError(RuntimeError):
 
 
 def build(settings: Settings, book_dir: Path, out: Path | None = None, reporter=None) -> BuildResult:
+    from pdf2epub.runtime import npm_exe
+
     t = time.perf_counter()
     book = json.loads((book_dir / "book.json").read_text())
     out = (out.expanduser() if out else settings.out_dir / f"{book['id']}.epub").resolve()
@@ -409,7 +411,7 @@ def build(settings: Settings, book_dir: Path, out: Path | None = None, reporter=
         reporter.start("build")
     web = ensure_node_modules(settings)
     proc = subprocess.run(
-        ["npm", "run", "--silent", "build:epub", "--", "--logLevel", "error"],
+        [npm_exe(), "run", "--silent", "build:epub", "--", "--logLevel", "error"],
         cwd=web,
         env={**web_env(settings, book_dir, out), "VITE_CONFIG_NATIVE_IGNORE_WARNING": "true"},
         capture_output=True,

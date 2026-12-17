@@ -278,7 +278,7 @@ class GlyphBook:
             c.save(path)
             self.doc.glyphs[key] = Glyph(
                 key=key,
-                image=ImageRef(path=str(path.relative_to(self.book_dir)), width=c.width, height=c.height),
+                image=ImageRef(path=path.relative_to(self.book_dir).as_posix(), width=c.width, height=c.height),
                 symbol=hit.symbol,
                 sample_page=page_index,
                 sample_bbox=hit.bbox,

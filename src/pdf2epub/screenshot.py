@@ -36,10 +36,11 @@ body {{ height: 100vh; box-sizing: border-box; padding: 1.2em; margin: 0;
 def build_previews(settings: Settings, book_dir: Path) -> Path:
     """Render every generated page to standalone XHTML (vite build --mode pages, ~1-2 s)."""
     from pdf2epub.app import ensure_node_modules, web_env
+    from pdf2epub.runtime import npm_exe
 
     web = ensure_node_modules(settings)
     subprocess.run(
-        ["npm", "run", "--silent", "build:pages", "--", "--logLevel", "error"],
+        [npm_exe(), "run", "--silent", "build:pages", "--", "--logLevel", "error"],
         cwd=web,
         env=web_env(settings, book_dir),
         check=True,

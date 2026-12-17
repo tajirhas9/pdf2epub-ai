@@ -44,6 +44,7 @@ def ensure_ui(settings: Settings) -> Path:
     (git checkout, or a wheel built without Node), rebuilt when they change."""
     from pdf2epub.app import ensure_node_modules
     from pdf2epub.paths import locations
+    from pdf2epub.runtime import npm_exe
 
     if not locations().checkout and (PACKAGED_UI / "ui.html").exists():
         return PACKAGED_UI
@@ -60,7 +61,7 @@ def ensure_ui(settings: Settings) -> Path:
         return dist
     shutil.rmtree(dist, ignore_errors=True)
     proc = subprocess.run(
-        ["npm", "run", "--silent", "build:ui", "--", "--outDir", str(dist), "--emptyOutDir", "--logLevel", "error"],
+        [npm_exe(), "run", "--silent", "build:ui", "--", "--outDir", str(dist), "--emptyOutDir", "--logLevel", "error"],
         cwd=web,
         capture_output=True,
         text=True,

@@ -415,6 +415,7 @@ def dev(
 ) -> None:
     from pdf2epub import app as core
     from pdf2epub.browser import free_port, wait_until_up
+    from pdf2epub.runtime import npm_exe
 
     settings = _settings()
     book_dir = core.resolve_book(settings, book)
@@ -425,7 +426,7 @@ def dev(
     url = f"http://localhost:{port}/"
     proc = subprocess.Popen(
         [
-            "npm",
+            npm_exe(),
             "run",
             "--silent",
             "dev",

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class BBox(BaseModel):
@@ -105,9 +105,14 @@ class Span(BaseModel):
 
 
 class ImageRef(BaseModel):
-    path: str  # relative to the book work dir
+    path: str  # relative to the book work dir, always with "/" (it becomes a URL and a zip entry)
     width: int
     height: int
+
+    @field_validator("path")
+    @classmethod
+    def _posix(cls, v: str) -> str:
+        return v.replace("\\", "/")  # IR written on Windows before paths were POSIX
 
 
 class Word(BaseModel):
