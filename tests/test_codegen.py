@@ -1,5 +1,7 @@
 import re
 
+import pytest
+
 from pdf2epub.codegen.vue_page import VuePageWriter, esc, is_hand_edited
 from pdf2epub.ir import BlockType, Document, FigureLayout, ImageRef, Role, Span
 from tests.helpers import block, page
@@ -114,3 +116,49 @@ def test_book_language_follows_content_not_first_hint():
             for s in b.spans:
                 s.lang = s.lang or "en"
     assert doc.content_language() == "en"
+
+
+def _write_locked(w, doc, idx: int, joined: bool) -> None:
+    """Write page `idx` as it renders with the pages joined (or not), then hand-edit it."""
+    doc.pages[1].blocks[0].continued = joined
+    w.write_all()
+    path = tmp_page(w, idx)
+    path.write_text(path.read_text() + "\n<!-- my fix -->\n")
+    assert is_hand_edited(path)
+
+
+def tmp_page(w, idx: int):
+    return w.pages_dir / f"p{idx + 1:04d}.vue"
+
+
+def _both(w) -> str:
+    return tmp_page(w, 0).read_text() + tmp_page(w, 1).read_text()
+
+
+# A paragraph split across pages is rendered on the first page; the two pages must agree even
+# when one of them is hand-edited and kept, or the text is duplicated (RSC-005 duplicate ID on
+# the page break) or silently lost.
+@pytest.mark.parametrize("locked", [0, 1])
+@pytest.mark.parametrize(("locked_joined", "ir_joined"), [(False, True), (True, False)])
+def test_continuation_agrees_with_locked_neighbour(tmp_path, locked, locked_joined, ir_joined):
+    doc = doc_two_pages()
+    w = VuePageWriter(doc, tmp_path)
+    _write_locked(w, doc, locked, locked_joined)
+    doc.pages[1].blocks[0].continued = ir_joined
+    result = w.write_all()
+    assert result["locked"] == [f"p{locked + 1:04d}"]
+    both = _both(w)
+    assert both.count('<PageBreak label="33"') == 1
+    assert both.count("there were neither") == 1
+    joined = '<PageBreak label="33" /> there were neither' in tmp_page(w, 0).read_text()
+    assert joined is locked_joined
+
+
+def test_continuation_follows_ir_when_nothing_is_locked(tmp_path):
+    doc = doc_two_pages()
+    w = VuePageWriter(doc, tmp_path)
+    w.write_all()
+    doc.pages[1].blocks[0].continued = False
+    w.write_all()
+    assert '<PageBreak label="33"' not in tmp_page(w, 0).read_text()
+    assert tmp_page(w, 1).read_text().count("there were neither") == 1
