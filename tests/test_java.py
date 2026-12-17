@@ -22,7 +22,7 @@ def java_on_path(tmp_path, monkeypatch):
         bin_dir.mkdir(exist_ok=True)
         if script is not None:
             java = bin_dir / "java"
-            java.write_text("#!/bin/sh\n" + script)
+            java.write_text("#!/bin/sh\n" + script, encoding="utf-8")
             java.chmod(0o755)
         monkeypatch.setenv("PATH", str(bin_dir))
 
