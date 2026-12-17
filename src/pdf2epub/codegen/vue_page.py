@@ -71,7 +71,7 @@ class VuePageWriter:
         return {"written": written, "locked": locked}
 
     def write_page(self, page: Page) -> bool:
-        path = self.pages_dir / f"{page_key(page)}.vue"
+        path = self._path(page)
         locked = is_hand_edited(path)
         if not locked:
             body = self.render(page)
@@ -84,9 +84,7 @@ class VuePageWriter:
         lines: list[str] = []
         blocks = page.content_blocks
         prev = self._prev_page(page)
-        continued_from_prev = bool(
-            blocks and blocks[0].continued and prev and _last_para(prev) and _last_para(prev).continues
-        )
+        continued_from_prev = prev is not None and self._joined(prev, page)
         if not continued_from_prev:
             lines.append(f'<PageBreak label="{esc_attr(page_label(page))}" />')
 
@@ -134,10 +132,9 @@ class VuePageWriter:
         kind = {BlockType.QUOTE: "quote", BlockType.CAPTION: "caption", BlockType.LIST: "list"}.get(b.type)
         extra = (" cont" if b.continued else "") + (f' kind="{kind}"' if kind else "")
         text = self._inline(b.spans, b)
-        if b.continues and (nxt := self._next_page(page)):
-            first = next(iter(nxt.content_blocks), None)
-            if first is not None and first.continued:
-                text += f'<PageBreak label="{esc_attr(page_label(nxt))}" />' + self._join_text(b, first)
+        if (nxt := self._next_page(page)) and b is _last_para(page) and self._joined(page, nxt):
+            first = nxt.content_blocks[0]
+            text += f'<PageBreak label="{esc_attr(page_label(nxt))}" />' + self._join_text(b, first)
         return f"<BookPara{bid}{_lang_attrs(b)}{extra}>{text}</BookPara>"
 
     def _join_text(self, b: Block, nxt: Block) -> str:
@@ -176,6 +173,26 @@ class VuePageWriter:
         return "".join(out).strip()
 
     # ---- neighbours ---------------------------------------------------------------------
+
+    def _joined(self, page: Page, nxt: Page) -> bool:
+        """Is `nxt`'s first block rendered inside `page`'s last paragraph (after an inline page break)?
+
+        Both pages must agree, or the text and its page break end up twice or not at all. A
+        hand-edited (locked) page keeps its file, so its side decides; otherwise the IR does.
+        """
+        first, last = next(iter(nxt.content_blocks), None), _last_para(page)
+        if first is None or last is None:
+            return False
+        brk = re.compile(rf'<PageBreak\s+label="{re.escape(esc_attr(page_label(nxt)))}"')
+        page_path, nxt_path = self._path(page), self._path(nxt)
+        if is_hand_edited(page_path):  # holds the next page's break: it pulled that text in
+            return bool(brk.search(page_path.read_text()))
+        if is_hand_edited(nxt_path):  # starts without its own break: it expects to be pulled in
+            return not brk.search(nxt_path.read_text())
+        return bool(first.continued and last.continues)
+
+    def _path(self, page: Page) -> Path:
+        return self.pages_dir / f"{page_key(page)}.vue"
 
     def _prev_page(self, page: Page) -> Page | None:
         return self.doc.pages[page.index - 1] if page.index > 0 else None
