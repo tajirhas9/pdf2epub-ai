@@ -57,7 +57,7 @@ def ensure_ui(settings: Settings) -> Path:
     want = h.hexdigest()[:16]
     dist = settings.cache_dir / "ui"
     stamp = dist / ".pdf2epub-src"
-    if stamp.exists() and stamp.read_text() == want and (dist / "ui.html").exists():
+    if stamp.exists() and stamp.read_text(encoding="utf-8") == want and (dist / "ui.html").exists():
         return dist
     shutil.rmtree(dist, ignore_errors=True)
     proc = subprocess.run(
@@ -65,12 +65,14 @@ def ensure_ui(settings: Settings) -> Path:
         cwd=web,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if proc.returncode != 0 or not (dist / "ui.html").exists():
         from pdf2epub.app import BuildError
 
         raise BuildError("building the web UI (vite) failed", (proc.stdout + proc.stderr)[-4000:])
-    stamp.write_text(want)
+    stamp.write_text(want, encoding="utf-8")
     return dist
 
 

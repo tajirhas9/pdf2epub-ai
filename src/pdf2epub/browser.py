@@ -18,7 +18,7 @@ def is_wsl() -> bool:
     if os.environ.get("WSL_DISTRO_NAME"):
         return True
     try:
-        return "microsoft" in Path("/proc/version").read_text().lower()
+        return "microsoft" in Path("/proc/version").read_text(encoding="utf-8").lower()
     except OSError:
         return False
 
@@ -48,7 +48,9 @@ def wait_until_up(url: str, timeout: float = 60.0, alive=lambda: True) -> bool:
 
 def wsl_ip() -> str | None:
     try:
-        out = subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=3).stdout.split()
+        out = subprocess.run(
+            ["hostname", "-I"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=3
+        ).stdout.split()
         return out[0] if out else None
     except Exception:
         return None
@@ -88,6 +90,8 @@ def windows_reachable(urls: list[str]) -> str | None:
                 cwd="/mnt/c",
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=20,
             )
             .stdout.strip()

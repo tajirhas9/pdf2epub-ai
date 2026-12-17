@@ -94,6 +94,14 @@ select = ["E", "F", "W", "I", "B", "UP"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_default_fixture_loop_scope = "fixture-scope"  # pytest-asyncio 1.5 default; set to silence its warning
+# With PYTHONWARNDEFAULTENCODING=1 (set in CI), text I/O without an explicit encoding fails the tests: it uses the
+# ANSI code page on Windows and breaks on text outside it (#36). Later entries win: third-party code is exempt.
+filterwarnings = [
+    "error::EncodingWarning",
+    "ignore::EncodingWarning:cv2\\..*",
+    "ignore::EncodingWarning:paddle\\..*",
+    "ignore::EncodingWarning:regex\\..*",
+]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["B023"]  # helper closures are called inside the loop iteration that defines them

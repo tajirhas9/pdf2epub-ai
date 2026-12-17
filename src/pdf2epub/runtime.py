@@ -32,7 +32,9 @@ def node_version() -> tuple[int, int] | None:
     if not node:
         return None
     try:
-        out = subprocess.run([node, "--version"], capture_output=True, text=True, check=True).stdout.strip()
+        out = subprocess.run(
+            [node, "--version"], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True
+        ).stdout.strip()
         major, minor, *_ = out.lstrip("v").split(".")
         return int(major), int(minor)
     except Exception:
@@ -69,18 +71,23 @@ def ensure_web(settings: Settings) -> Path:
             raise RuntimeMissing(f"web sources missing from the installation ({src}); reinstall pdf2epub")
         stamp = web / ".pdf2epub-src"
         want = _tree_hash(src)
-        if not stamp.exists() or stamp.read_text() != want:
+        if not stamp.exists() or stamp.read_text(encoding="utf-8") != want:
             if web.exists():
                 for item in web.iterdir():  # keep node_modules (slow to reinstall)
                     if item.name != "node_modules":
                         shutil.rmtree(item) if item.is_dir() else item.unlink()
             shutil.copytree(src, web, dirs_exist_ok=True)
             (web / "node_modules" / ".package-lock.json").unlink(missing_ok=True)  # force npm ci check
-            stamp.write_text(want)
+            stamp.write_text(want, encoding="utf-8")
     if not (web / "node_modules" / ".package-lock.json").exists():
         # quiet unless it fails (npm prints update notices and progress otherwise)
         proc = subprocess.run(
-            [npm_exe(), "ci", "--no-audit", "--no-fund", "--loglevel=error"], cwd=web, capture_output=True, text=True
+            [npm_exe(), "ci", "--no-audit", "--no-fund", "--loglevel=error"],
+            cwd=web,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         if proc.returncode != 0:
             raise RuntimeMissing(

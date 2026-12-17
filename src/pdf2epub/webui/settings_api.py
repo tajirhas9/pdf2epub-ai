@@ -54,7 +54,7 @@ def _dotenv_keys() -> set[str]:
     keys: set[str] = set()
     for f in locations().dotenv_files:
         if f.exists():
-            for line in f.read_text().splitlines():
+            for line in f.read_text(encoding="utf-8").splitlines():
                 name, sep, _ = line.strip().partition("=")
                 if sep and not name.startswith("#"):
                     keys.add(name.strip().upper())

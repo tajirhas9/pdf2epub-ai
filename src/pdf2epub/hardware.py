@@ -48,7 +48,9 @@ def _run(cmd: list[str], timeout: float = 8) -> str:
     if not shutil.which(cmd[0]):
         return ""
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+        res = subprocess.run(
+            cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, check=False
+        )
     except (OSError, subprocess.SubprocessError):
         return ""
     return res.stdout if res.returncode == 0 else ""
@@ -105,7 +107,7 @@ def _linux_pci_gpus() -> list[Gpu]:
     out = []
     for dev in sorted(Path("/sys/class/drm").glob("card[0-9]*/device")):
         try:
-            vendor = vendors.get((dev / "vendor").read_text().strip())
+            vendor = vendors.get((dev / "vendor").read_text(encoding="utf-8").strip())
         except OSError:
             continue
         if vendor:

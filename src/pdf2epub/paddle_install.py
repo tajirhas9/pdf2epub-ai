@@ -233,7 +233,14 @@ print(json.dumps(info))
 
 def verify(b: Build, timeout: float = 600) -> tuple[bool, str]:
     try:
-        res = subprocess.run([sys.executable, "-c", _VERIFY], capture_output=True, text=True, timeout=timeout)
+        res = subprocess.run(
+            [sys.executable, "-c", _VERIFY],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
     except subprocess.TimeoutExpired:
         return False, "the check timed out"
     lines = res.stdout.strip().splitlines()
@@ -255,7 +262,9 @@ class InstallError(RuntimeError):
 
 def _stream(cmd: list[str], say: Callable[[str], None]) -> int:
     say("$ " + " ".join(cmd))
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    proc = subprocess.Popen(
+        cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1
+    )
     assert proc.stdout is not None
     for line in proc.stdout:
         if line.strip():

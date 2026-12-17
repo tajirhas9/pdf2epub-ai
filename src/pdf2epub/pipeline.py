@@ -207,6 +207,6 @@ def load_checkpoint(ctx: Context, stage: str | None = None) -> Document | None:
             return None
     path = ctx.ir_dir / f"{stage}.json"
     try:
-        return Document.model_validate_json(path.read_text())
+        return Document.model_validate_json(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):  # missing, or cut short by a crash
         return None

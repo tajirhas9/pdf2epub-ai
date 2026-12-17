@@ -63,14 +63,33 @@ def test_hand_edit_locks_page(tmp_path):
     w.write_all()
     path = tmp_path / "pages" / "p0001.vue"
     assert not is_hand_edited(path)
-    path.write_text(path.read_text().replace("Next", "Edited"))
-    path.write_text(path.read_text() + "\n<!-- my fix -->\n")
+    path.write_text(path.read_text(encoding="utf-8").replace("Next", "Edited"), encoding="utf-8")
+    path.write_text(path.read_text(encoding="utf-8") + "\n<!-- my fix -->\n", encoding="utf-8")
     assert is_hand_edited(path)
     result = w.write_all()
     assert "p0001" in result["locked"]
-    assert "my fix" in path.read_text()
+    assert "my fix" in path.read_text(encoding="utf-8")
     assert (tmp_path / "meta" / "p0001.json").exists()
     assert (tmp_path / "book.json").exists()
+
+
+def test_page_written_in_the_windows_code_page_is_still_generated(tmp_path, monkeypatch):
+    # Before #36 pages were written in the ANSI code page on Windows: they must not read as hand-edited.
+    import hashlib
+    import locale
+
+    monkeypatch.setattr(locale, "getpreferredencoding", lambda do_setlocale=True: "cp1252")
+    doc = doc_two_pages()
+    doc.pages[1].blocks[1] = block("p2-b", "Café au lait", order=1)
+    w = VuePageWriter(doc, tmp_path)
+    w.write_all()
+    path = tmp_path / "pages" / "p0002.vue"
+    body = path.read_text(encoding="utf-8").split("\n", 1)[1]
+    sha = hashlib.sha256(body.encode()).hexdigest()[:16]
+    path.write_bytes(f"<!-- pdf2epub:sha={sha} -->\n{body}".replace("\n", "\r\n").encode("cp1252"))
+    assert not is_hand_edited(path)
+    assert "p0002" in w.write_all()["written"]
+    assert "Café au lait" in path.read_text(encoding="utf-8")
 
 
 def test_footnote_backlink_only_when_marker_exists(tmp_path):

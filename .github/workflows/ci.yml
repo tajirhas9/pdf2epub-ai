@@ -58,6 +58,8 @@ jobs:
           uv run ruff format --check src tests
       - name: Pytest
         run: uv run pytest -q -rs
+        env:
+          PYTHONWARNDEFAULTENCODING: "1"  # text I/O must name its encoding (#36)
 
   web:
     name: Web (typecheck + tests)

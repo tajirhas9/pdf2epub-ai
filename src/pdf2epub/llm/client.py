@@ -386,7 +386,7 @@ class OpenAICompatClient:
             totals[k] += v
         if self.usage_log is not None:
             self.usage_log.parent.mkdir(parents=True, exist_ok=True)
-            with self.usage_log.open("a") as f:
+            with self.usage_log.open("a", encoding="utf-8") as f:
                 f.write(json.dumps({"call": name, "retry": retry, **rec}) + "\n")
         # A local server recomputing the same system prompt every request: by far the slowest part of a call.
         if totals["requests"] == 3 and not self._cache_miss_warned and "prompt_ms" in rec:
@@ -523,10 +523,13 @@ class OpenAICompatClient:
         if not self.cache_dir:
             return None
         path = self.cache_dir / f"{key}.json"
-        return json.loads(path.read_text()) if path.exists() else None
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, ValueError):  # ValueError: truncated, or written before #36 in the ANSI code page
+            return None
 
     def _cache_put(self, key: str, value: dict) -> None:
         if not self.cache_dir:
             return
         self.cache_dir.mkdir(parents=True, exist_ok=True)
-        (self.cache_dir / f"{key}.json").write_text(json.dumps(value, ensure_ascii=False))
+        (self.cache_dir / f"{key}.json").write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")

@@ -22,7 +22,7 @@ from pdf2epub.stages.order import mark_continuations
 
 _log = logging.getLogger(__name__)
 FAILURES_FILE = "review-failures.json"  # in book_dir/llm: {"<page no>": "<why the LLM call failed>"}
-SYSTEM = resources.files("pdf2epub.llm.prompts").joinpath("page_review.md").read_text()
+SYSTEM = resources.files("pdf2epub.llm.prompts").joinpath("page_review.md").read_text(encoding="utf-8")
 EDIT_OP_NOTE = (
     '\nSmall text fixes: {"op":"edit","block":ID,"find":EXACT_TEXT,"replace":NEW_TEXT}. "find" is copied from the '
     "block text and must occur exactly once in it: the wrong word(s) plus a little context, not the whole block. "
@@ -32,8 +32,8 @@ LINES_NOTE = (
     "\nThe current blocks come one per line: ID TYPE ROLE #ORDER [x0,y0,x1,y1] layout=… flags=… | TEXT "
     "(#ORDER only for content blocks; layout and flags only when set).\n"
 )
-SPREAD_SYSTEM = resources.files("pdf2epub.llm.prompts").joinpath("spread_check.md").read_text()
-GLYPH_SYSTEM = resources.files("pdf2epub.llm.prompts").joinpath("glyph_resolve.md").read_text()
+SPREAD_SYSTEM = resources.files("pdf2epub.llm.prompts").joinpath("spread_check.md").read_text(encoding="utf-8")
+GLYPH_SYSTEM = resources.files("pdf2epub.llm.prompts").joinpath("glyph_resolve.md").read_text(encoding="utf-8")
 GLYPH_SCHEMA = {
     "type": "object",
     "properties": {
@@ -597,7 +597,7 @@ async def _run_review(settings: Settings, book_dir: Path, pages: set[int] | None
     (ctx.ir_dir / "review-pre.json").unlink(missing_ok=True)
     writer.write_all()
     _save_failures(book_dir, failed, None if pages is None else {p.index for p in todo})
-    with (book_dir / "llm" / "ops-log.jsonl").open("a") as f:
+    with (book_dir / "llm" / "ops-log.jsonl").open("a", encoding="utf-8") as f:
         for entry in logs:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     applied = sum(1 for x in logs if x["status"] == "applied")
