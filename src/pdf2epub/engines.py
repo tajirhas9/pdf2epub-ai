@@ -278,7 +278,7 @@ def _vision_read(rgb: np.ndarray, langs: list[str], fast: bool = False) -> list[
         req.setUsesLanguageCorrection_(False)  # keep what is printed; dictionary repair happens later
         if langs:
             req.setRecognitionLanguages_(langs)
-        handler = Vision.VNImageRequestHandler.alloc().initWithCGImage_options_(_cg_image(rgb), {})
+        handler = Vision.VNImageRequestHandler.alloc().initWithCGImage_options_(_cg_image(rgb), None)
         ok, err = handler.performRequests_error_([req], None)
         if not ok:
             raise RuntimeError(f"Apple Vision text recognition failed: {err}")
