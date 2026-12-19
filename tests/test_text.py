@@ -1,5 +1,5 @@
 from pdf2epub.ir import BBox, BlockType, Word
-from pdf2epub.stages.text import Line, _split_footnote, _too_few_letters, split_glued_words
+from pdf2epub.stages.text import Line, _split_footnote, _too_few_letters, lines_from_words, split_glued_words
 from pdf2epub.textutil import is_known, join_lines, text_layer_quality
 from tests.helpers import block, page
 
@@ -228,3 +228,38 @@ def test_raised_drop_cap_starts_first_line():
         "After the accomplishment of the call, the",
         "proclamation of the Message, and the",
     ]
+
+
+def _printed(*items: tuple[str, float]) -> list[Word]:
+    """Words of one text-layer line from (text, x0) pairs; each is 0.02 of the page wide."""
+    return [Word(text=t, bbox=BBox(x0=x, y0=0.1, x1=x + 0.02, y1=0.12), line=0) for t, x in items]
+
+
+def test_text_layer_line_of_rtl_words_is_read_right_to_left():
+    """Chrome-printed Arabic line: the words sit right to left on the page, so sorting them by x0
+    alone reversed the sentence (verse 37:103-105 came out starting with its last word)."""
+    words = _printed(("فلما", 0.9), ("أسلما", 0.8), ("وتله", 0.7), ("للجبين", 0.6), ("وناديناه", 0.5))
+    assert [ln.text for ln in lines_from_words(words)] == ["فلما أسلما وتله للجبين وناديناه"]
+
+
+def test_text_layer_rtl_line_keeps_latin_and_numbers_left_to_right():
+    """'قال النبي Muhammad Ali عليه السلام في عام 1999' as printed: the Latin name and the year
+    read left to right inside the right-to-left line."""
+    words = _printed(
+        ("قال", 0.9),
+        ("النبي", 0.85),
+        ("Ali", 0.8),
+        ("Muhammad", 0.7),
+        ("عليه", 0.6),
+        ("السلام", 0.5),
+        ("في", 0.4),
+        ("عام", 0.3),
+        ("1999", 0.2),
+    )
+    assert [ln.text for ln in lines_from_words(words)] == ["قال النبي Muhammad Ali عليه السلام في عام 1999"]
+
+
+def test_text_layer_arabic_phrase_inside_english_line_is_read_right_to_left():
+    """'Ibrahim عليه السلام was sent' (the honorific in a Latin book, as in The Sealed Nectar)."""
+    words = _printed(("Ibrahim", 0.1), ("السلام", 0.2), ("عليه", 0.3), ("was", 0.4), ("sent", 0.5))
+    assert [ln.text for ln in lines_from_words(words)] == ["Ibrahim عليه السلام was sent"]

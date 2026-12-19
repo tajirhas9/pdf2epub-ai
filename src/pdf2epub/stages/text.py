@@ -19,6 +19,8 @@ from pdf2epub.ir import BBox, Block, BlockType, Document, GlyphHit, Page, PageKi
 from pdf2epub.pipeline import Context
 from pdf2epub.stages.layout import load_page_array
 from pdf2epub.textutil import (
+    RTL_SCRIPTS,
+    char_script,
     direction,
     dominant_script,
     fix_punct_spacing,
@@ -194,13 +196,45 @@ def lines_from_words(words: list[Word]) -> list[Line]:
     for ws in by_line.values():
         vertical = all(w.vertical for w in ws)
         if not vertical:  # rotated words keep the text layer's own (reading) order
-            ws.sort(key=lambda w: w.bbox.x0)
+            ws = _logical_order(ws)
         text = normalize(" ".join(w.text for w in ws))
         bbox = ws[0].bbox
         for w in ws[1:]:
             bbox = bbox.union(w.bbox)
         lines.append(Line(text=text, score=1.0, bbox=bbox, script=dominant_script(text) or "latin", vertical=vertical))
     return lines
+
+
+def _is_rtl_word(text: str) -> bool | None:
+    """True for a word in an RTL script, False for Latin letters or digits, None for punctuation."""
+    scripts = {char_script(c) for c in text}
+    if scripts & RTL_SCRIPTS:
+        return True
+    return False if scripts & {"latin"} or any(c.isdigit() for c in text) else None
+
+
+def _logical_order(words: list[Word]) -> list[Word]:
+    """Words of one text-layer line in reading order. Sorted left to right, an RTL line comes out
+    reversed; so it is read right to left, keeping the opposite-direction runs (a Latin name, a
+    number, an Arabic phrase inside English) left to right / right to left as they are printed."""
+    visual = sorted(words, key=lambda w: w.bbox.x0)
+    kinds = [_is_rtl_word(w.text) for w in visual]
+    rtl = sum(k is True for k in kinds) > len(visual) / 2
+    if not rtl and True not in kinds:
+        return visual
+    if rtl:
+        visual.reverse()
+        kinds.reverse()
+    out: list[Word] = []
+    run: list[Word] = []  # words against the base direction, still in visual order
+    for w, k in zip(visual, kinds, strict=True):
+        if k is (not rtl):
+            run.append(w)
+            continue
+        out += run[::-1]
+        run = []
+        out.append(w)
+    return out + run[::-1]
 
 
 def repair_with_hint(lines: list[Line], words: list[Word], lang: str) -> None:
