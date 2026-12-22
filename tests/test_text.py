@@ -263,3 +263,33 @@ def test_text_layer_arabic_phrase_inside_english_line_is_read_right_to_left():
     """'Ibrahim عليه السلام was sent' (the honorific in a Latin book, as in The Sealed Nectar)."""
     words = _printed(("Ibrahim", 0.1), ("السلام", 0.2), ("عليه", 0.3), ("was", 0.4), ("sent", 0.5))
     assert [ln.text for ln in lines_from_words(words)] == ["Ibrahim عليه السلام was sent"]
+
+
+def test_text_layer_short_rtl_heading_with_number_is_read_right_to_left():
+    """'الفصل 3' (Chapter 3), a heading printed as '3 الفصل': one RTL word of two used to make the
+    line left to right."""
+    words = _printed(("3", 0.1), ("الفصل", 0.2))
+    assert [ln.text for ln in lines_from_words(words)] == ["الفصل 3"]
+
+
+def test_text_layer_standalone_ampersand_does_not_split_latin_phrase_in_rtl_line():
+    """'قال الطفل مسلسل Tom & Jerry' as printed: '&' ended the run and gave 'Jerry & Tom'."""
+    words = _printed(("Tom", 0.1), ("&", 0.2), ("Jerry", 0.3), ("مسلسل", 0.4), ("قال", 0.5), ("الطفل", 0.6))
+    assert [ln.text for ln in lines_from_words(words)] == ["الطفل قال مسلسل Tom & Jerry"]
+
+
+def test_text_layer_cyrillic_and_greek_names_in_rtl_line_stay_left_to_right():
+    """'قال كاتب Лев Толстой' and 'قال فيلسوف Σωκράτης Πλάτων': non-RTL, non-Latin scripts returned None."""
+    cyr = _printed(("Лев", 0.1), ("Толстой", 0.2), ("كاتب", 0.3), ("قال", 0.4), ("الأديب", 0.5))
+    assert [ln.text for ln in lines_from_words(cyr)] == ["الأديب قال كاتب Лев Толстой"]
+    grk = _printed(("Σωκράτης", 0.1), ("Πλάτων", 0.2), ("فيلسوف", 0.3), ("قال", 0.4), ("الأديب", 0.5))
+    assert [ln.text for ln in lines_from_words(grk)] == ["الأديب قال فيلسوف Σωκράτης Πλάτων"]
+
+
+def test_text_layer_adjacent_numbers_in_rtl_line_follow_line_direction():
+    """'صفحة 12 15' is printed '15 12 صفحة' (12 right of 15); numbers beside no Latin word stay
+    in the line's direction, while 'Windows 10' keeps its own order."""
+    words = _printed(("15", 0.1), ("12", 0.2), ("صفحة", 0.3))
+    assert [ln.text for ln in lines_from_words(words)] == ["صفحة 12 15"]
+    win = _printed(("Windows", 0.1), ("10", 0.2), ("الجديد", 0.3), ("نظام", 0.4))
+    assert [ln.text for ln in lines_from_words(win)] == ["نظام الجديد Windows 10"]
