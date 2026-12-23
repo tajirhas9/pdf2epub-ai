@@ -56,6 +56,11 @@ def _settings(
     return settings
 
 
+KEEP_WORK_OPT = typer.Option(
+    "--keep-work/--no-keep-work",
+    help="Keep intermediates after a successful build (default: keep_work in `pdf2epub config`, off).",
+)
+
 LLM_OPT = typer.Option(
     "--llm/--no-llm",
     help="Have the LLM check every page against the scan (default: on, see `pdf2epub config`). "
@@ -513,7 +518,7 @@ def ui(
 def build(
     book: Annotated[str | None, typer.Option(help="Book id or source path (default: latest)")] = None,
     output: Annotated[Path | None, OUTPUT_OPT] = None,
-    keep_work: Annotated[bool, typer.Option(help="Keep intermediates after a successful build")] = False,
+    keep_work: Annotated[bool | None, KEEP_WORK_OPT] = None,
 ) -> None:
     """Compile the Vue pages into an EPUB (vite build), validate with epubcheck, clean up."""
     from pdf2epub import app as core
@@ -533,7 +538,7 @@ def run(
     langs: Annotated[str | None, typer.Option(help="Language hints, e.g. en,ar")] = None,
     output: Annotated[Path | None, OUTPUT_OPT] = None,
     llm: Annotated[bool | None, LLM_OPT] = None,
-    keep_work: Annotated[bool, typer.Option(help="Keep intermediates after a successful build")] = False,
+    keep_work: Annotated[bool | None, KEEP_WORK_OPT] = None,
     restart: Annotated[bool, RESTART_OPT] = False,
     ocr_engine: Annotated[str | None, OCR_OPT] = None,
     from_stage: Annotated[str | None, typer.Option(help=FROM_STAGE_HELP + ", build")] = None,
