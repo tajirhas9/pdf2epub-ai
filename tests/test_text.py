@@ -293,3 +293,27 @@ def test_text_layer_adjacent_numbers_in_rtl_line_follow_line_direction():
     assert [ln.text for ln in lines_from_words(words)] == ["صفحة 12 15"]
     win = _printed(("Windows", 0.1), ("10", 0.2), ("الجديد", 0.3), ("نظام", 0.4))
     assert [ln.text for ln in lines_from_words(win)] == ["نظام الجديد Windows 10"]
+
+
+def test_text_layer_words_between_two_arabic_words_in_english_line_keep_their_order():
+    """'The word كتاب means book and قلم means pen': the English words between the two Arabic
+    words were pulled into the run and came out reversed."""
+    words = _printed(
+        ("The", 0.1),
+        ("word", 0.2),
+        ("كتاب", 0.3),
+        ("means", 0.4),
+        ("book", 0.5),
+        ("and", 0.6),
+        ("قلم", 0.7),
+        ("means", 0.8),
+        ("pen", 0.9),
+    )
+    assert [ln.text for ln in lines_from_words(words)] == ["The word كتاب means book and قلم means pen"]
+
+
+def test_text_layer_words_between_two_latin_names_in_arabic_line_keep_their_order():
+    """'قال Ali ثم Omar كتب' as printed: the Arabic word between the two Latin names was pulled
+    into the run and came out reversed."""
+    words = _printed(("كتب", 0.5), ("Omar", 0.6), ("ثم", 0.7), ("Ali", 0.8), ("قال", 0.9))
+    assert [ln.text for ln in lines_from_words(words)] == ["قال Ali ثم Omar كتب"]

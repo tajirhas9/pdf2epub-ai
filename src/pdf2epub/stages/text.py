@@ -236,7 +236,8 @@ def _logical_order(words: list[Word]) -> list[Word]:
     for i, k in enumerate(kinds):
         if k != opp:
             continue
-        if last >= 0:
+        # only numbers and punctuation are bridged; a word of either script ends the gap
+        if last >= 0 and not {"L", "R"} & set(kinds[last + 1 : i]):
             for j in range(last + 1, i):
                 in_run[j] = True
         last = i
