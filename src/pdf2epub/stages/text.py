@@ -19,6 +19,8 @@ from pdf2epub.ir import BBox, Block, BlockType, Document, GlyphHit, Page, PageKi
 from pdf2epub.pipeline import Context
 from pdf2epub.stages.layout import load_page_array
 from pdf2epub.textutil import (
+    RTL_SCRIPTS,
+    char_script,
     direction,
     dominant_script,
     fix_punct_spacing,
@@ -194,13 +196,70 @@ def lines_from_words(words: list[Word]) -> list[Line]:
     for ws in by_line.values():
         vertical = all(w.vertical for w in ws)
         if not vertical:  # rotated words keep the text layer's own (reading) order
-            ws.sort(key=lambda w: w.bbox.x0)
+            ws = _logical_order(ws)
         text = normalize(" ".join(w.text for w in ws))
         bbox = ws[0].bbox
         for w in ws[1:]:
             bbox = bbox.union(w.bbox)
         lines.append(Line(text=text, score=1.0, bbox=bbox, script=dominant_script(text) or "latin", vertical=vertical))
     return lines
+
+
+def _word_kind(text: str) -> str:
+    """'R' for a word with RTL letters, 'L' for letters of any other script (Latin, Cyrillic,
+    Greek...), 'N' for a number, 'P' for standalone punctuation."""
+    scripts = {char_script(c) for c in text if not c.isdigit()} - {None}
+    if scripts & RTL_SCRIPTS:
+        return "R"
+    if scripts:
+        return "L"
+    return "N" if any(c.isdigit() for c in text) else "P"
+
+
+def _logical_order(words: list[Word]) -> list[Word]:
+    """Words of one text-layer line in reading order. Sorted left to right, an RTL line comes out
+    reversed; so it is read right to left, keeping the opposite-direction runs (a Latin name, an
+    Arabic phrase inside English) in their printed direction. The base direction compares letter
+    words only, so a number or punctuation never tips a short line ('الفصل 3'). A run continues
+    through numbers and punctuation when another word of its direction follows; in an RTL line a
+    number also joins the Latin phrase beside it ('Windows 10'), any other number follows the
+    line's direction."""
+    visual = sorted(words, key=lambda w: w.bbox.x0)
+    kinds = [_word_kind(w.text) for w in visual]
+    rtl = kinds.count("R") > kinds.count("L")
+    opp = "L" if rtl else "R"
+    if opp not in kinds:
+        return visual[::-1] if rtl else visual
+    n = len(visual)
+    in_run = [k == opp for k in kinds]
+    last = -1  # index of the previous opposite word
+    for i, k in enumerate(kinds):
+        if k != opp:
+            continue
+        # only numbers and punctuation are bridged; a word of either script ends the gap
+        if last >= 0 and not {"L", "R"} & set(kinds[last + 1 : i]):
+            for j in range(last + 1, i):
+                in_run[j] = True
+        last = i
+    if rtl:
+        for i, k in enumerate(kinds):
+            if k == "N" and ((i > 0 and kinds[i - 1] == "L") or (i + 1 < n and kinds[i + 1] == "L")):
+                in_run[i] = True
+    # segments in visual order: (is_run, words)
+    segments: list[tuple[bool, list[Word]]] = []
+    for w, r in zip(visual, in_run, strict=True):
+        if segments and segments[-1][0] and r:
+            segments[-1][1].append(w)
+        else:
+            segments.append((r, [w]))
+    out: list[Word] = []
+    for is_run, ws in segments[::-1] if rtl else segments:
+        # a run keeps its own direction; base-direction words read in the line's direction
+        if is_run:
+            out += ws if rtl else ws[::-1]
+        else:
+            out += ws[::-1] if rtl else ws
+    return out
 
 
 def repair_with_hint(lines: list[Line], words: list[Word], lang: str) -> None:
