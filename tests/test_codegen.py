@@ -142,7 +142,7 @@ def _write_locked(w, doc, idx: int, joined: bool) -> None:
     doc.pages[1].blocks[0].continued = joined
     w.write_all()
     path = tmp_page(w, idx)
-    path.write_text(path.read_text() + "\n<!-- my fix -->\n")
+    path.write_text(path.read_text(encoding="utf-8") + "\n<!-- my fix -->\n", encoding="utf-8")
     assert is_hand_edited(path)
 
 
@@ -151,7 +151,7 @@ def tmp_page(w, idx: int):
 
 
 def _both(w) -> str:
-    return tmp_page(w, 0).read_text() + tmp_page(w, 1).read_text()
+    return tmp_page(w, 0).read_text(encoding="utf-8") + tmp_page(w, 1).read_text(encoding="utf-8")
 
 
 # A paragraph split across pages is rendered on the first page; the two pages must agree even
@@ -169,7 +169,7 @@ def test_continuation_agrees_with_locked_neighbour(tmp_path, locked, locked_join
     both = _both(w)
     assert both.count('<PageBreak label="33"') == 1
     assert both.count("there were neither") == 1
-    joined = '<PageBreak label="33" /> there were neither' in tmp_page(w, 0).read_text()
+    joined = '<PageBreak label="33" /> there were neither' in tmp_page(w, 0).read_text(encoding="utf-8")
     assert joined is locked_joined
 
 
@@ -179,5 +179,5 @@ def test_continuation_follows_ir_when_nothing_is_locked(tmp_path):
     w.write_all()
     doc.pages[1].blocks[0].continued = False
     w.write_all()
-    assert '<PageBreak label="33"' not in tmp_page(w, 0).read_text()
-    assert tmp_page(w, 1).read_text().count("there were neither") == 1
+    assert '<PageBreak label="33"' not in tmp_page(w, 0).read_text(encoding="utf-8")
+    assert tmp_page(w, 1).read_text(encoding="utf-8").count("there were neither") == 1

@@ -200,7 +200,7 @@ def job_settings(options: dict) -> Settings:
     overrides: dict[str, Any] = {"keep_work": bool(options.get("keep_work"))}
     if options.get("langs"):
         overrides["langs"] = [str(x).strip() for x in options["langs"] if str(x).strip()]
-    for key in ("use_gpu", "ocr_det_model", "ocr_engine", "vector_dpi"):
+    for key in ("use_gpu", "ocr_det_model", "ocr_engine", "vector_dpi", "page_numbers"):
         if options.get(key) is not None:
             overrides[key] = options[key]
     settings = Settings(**overrides)

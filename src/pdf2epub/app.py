@@ -357,6 +357,7 @@ def resolve_book(settings: Settings, book: str | None) -> Path:
 
 def web_env(settings: Settings, book_dir: Path, epub_out: Path | None = None) -> dict[str, str]:
     env = dict(os.environ, PDF2EPUB_BOOK_DIR=str(book_dir))
+    env["PDF2EPUB_PAGE_NUMBERS"] = "true" if settings.page_numbers else "false"
     if epub_out:
         env["PDF2EPUB_EPUB_OUT"] = str(epub_out)
     return env
