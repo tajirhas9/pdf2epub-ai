@@ -198,6 +198,8 @@ class Settings(BaseSettings):
     spread_max_seam_px: float = 2.0
 
     keep_work: bool = False
+    # Print the original page numbers in the text, e.g. [42]; off = only invisible page-list markers.
+    page_numbers: bool = False
     llm: LLMSettings = Field(default_factory=LLMSettings)
 
     @classmethod

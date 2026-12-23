@@ -99,4 +99,12 @@ img.glyph {
 }
 
 span.pagebreak { display: inline; }
+/* Original page number shown in the text (page_numbers setting). */
+span.page-number {
+  margin: 0 0.25em;
+  font-size: 0.7em;
+  font-weight: normal;
+  font-style: normal;
+  color: #666;
+}
 section.page::after { content: ""; display: table; clear: both; }

@@ -90,6 +90,7 @@ def test_job_options_override_settings(tmp_path):
     assert s.langs == ["ar"] and s.llm.enabled is False and s.llm.review_policy == "all"
     assert job_settings({"ocr_engine": "paddle"}).ocr_engine == "paddle"
     assert s.use_gpu is False and s.keep_work is True
+    assert job_settings({"page_numbers": True}).page_numbers is True
     s = Settings(out_dir=tmp_path)
     up = Upload("u", tmp_path / "a.pdf", "a.pdf", "a", 1)
     assert output_path(s, {"output_name": "My/Book"}, up) == tmp_path / "MyBook.epub"

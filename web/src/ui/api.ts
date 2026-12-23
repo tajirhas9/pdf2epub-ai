@@ -13,6 +13,7 @@ export type Values = {
   langs: string[]
   out_dir: string
   keep_work: boolean
+  page_numbers: boolean
   use_gpu: boolean
   ocr_det_model: string
   ocr_engine: OcrEngine
@@ -75,6 +76,7 @@ export interface ConvertOptions {
   review_policy: string
   output_name: string
   keep_work: boolean
+  page_numbers: boolean
   use_gpu: boolean
   ocr_det_model: string
   ocr_engine: OcrEngine

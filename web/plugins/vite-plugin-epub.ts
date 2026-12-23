@@ -15,6 +15,7 @@ export interface EpubPluginOptions {
   bookDir: string
   out: string
   cssFile: string
+  pageNumbers: boolean
 }
 
 export function epubPlugin(opts: EpubPluginOptions): Plugin {
@@ -76,7 +77,7 @@ export function epubPlugin(opts: EpubPluginOptions): Plugin {
         console.log(`[pdf2epub] page previews in ${previewDir} (${Math.round(performance.now() - t0)} ms)`)
         return
       }
-      const chapters = toChapters(pages, book.title)
+      const chapters = toChapters(pages, book.title, { pageNumbers: opts.pageNumbers })
       const epub = await buildEpub({ book, bookDir: opts.bookDir, chapters, css: code.toString() })
       const out = resolve(opts.out)
       await mkdir(dirname(out), { recursive: true })

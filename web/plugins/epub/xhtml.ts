@@ -20,8 +20,8 @@ const escText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 const escAttr = (s: string) => escText(s).replace(/"/g, '&quot;')
 
 export interface XhtmlOptions {
-  /** Called for each element; may return extra/overridden attributes (e.g. heading ids). */
-  onElement?: (tag: string, attrs: Map<string, string>, text: () => string) => void
+  /** Called for each element; may change its attributes (e.g. heading ids) or return text to replace its content. */
+  onElement?: (tag: string, attrs: Map<string, string>, text: () => string) => string | void
 }
 
 export function fragmentToXhtml(html: string, opts: XhtmlOptions = {}): string {
@@ -43,11 +43,14 @@ function serialize(nodes: Node[], opts: XhtmlOptions): string {
       const attrs = new Map<string, string>()
       for (const a of n.attrs ?? []) if (!DROP_ATTR.test(a.name)) attrs.set(a.name, a.value)
       if (attrs.get('class') === '') attrs.delete('class')
-      opts.onElement?.(n.tagName, attrs, () => textOf(n))
+      const replaced = opts.onElement?.(n.tagName, attrs, () => textOf(n))
       const attrStr = [...attrs].map(([k, v]) => ` ${k}="${escAttr(v)}"`).join('')
       const children = n.tagName === 'template' ? n.content?.childNodes : n.childNodes
       if (VOID.has(n.tagName)) out += `<${n.tagName}${attrStr}/>`
-      else out += `<${n.tagName}${attrStr}>${serialize(children ?? [], opts)}</${n.tagName}>`
+      else {
+        const inner = typeof replaced === 'string' ? escText(replaced) : serialize(children ?? [], opts)
+        out += `<${n.tagName}${attrStr}>${inner}</${n.tagName}>`
+      }
     }
   }
   return out
