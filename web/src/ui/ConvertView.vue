@@ -59,6 +59,7 @@ const options = reactive<ConvertOptions>({
   review_policy: v['llm.review_policy'] === 'all' ? 'all' : 'flagged',
   output_name: '',
   keep_work: v.keep_work,
+  page_numbers: v.page_numbers,
   use_gpu: v.use_gpu,
   ocr_det_model: v.ocr_det_model,
   ocr_engine: v.ocr_engine,
@@ -182,6 +183,8 @@ onMounted(() => { if (!store.system) loadSystem() }) // OCR engines on this comp
           <input id="c-name" v-model.trim="options.output_name" type="text" :placeholder="defaultName" spellcheck="false" />
           <span class="hint">Saved to <code>{{ v.out_dir }}</code>. You can also download it here when it's done.</span>
         </div>
+
+        <Switch v-model="options.page_numbers" label="Show original page numbers" hint="Marks where each printed page starts, e.g. [42]. Useful for citing." />
 
         <details class="more">
           <summary>Advanced</summary>

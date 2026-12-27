@@ -10,7 +10,12 @@ export interface RenderedPage {
 
 const MAX_PAGES_PER_CHAPTER = 40
 
-export function toChapters(pages: RenderedPage[], fallbackTitle: string): Chapter[] {
+export interface ChapterOptions {
+  /** Print the original page numbers in the text ("[42]"), not only as invisible markers. */
+  pageNumbers?: boolean
+}
+
+export function toChapters(pages: RenderedPage[], fallbackTitle: string, opts: ChapterOptions = {}): Chapter[] {
   const chapters: Chapter[] = []
   let current: Chapter | null = null
   let pagesInChapter = 0
@@ -28,10 +33,15 @@ export function toChapters(pages: RenderedPage[], fallbackTitle: string): Chapte
           if (!attrs.has('id')) attrs.set('id', `h${++headingSeq}`)
           toc.push({ id: attrs.get('id')!, level: Number(m[1]), text: text().replace(/\s+/g, ' ').trim() })
         }
-        if (attrs.get('epub:type') === 'pagebreak' && attrs.has('id')) {
-          breaks.push({ id: attrs.get('id')!, label: attrs.get('aria-label') ?? '' })
-        }
         if (attrs.has('id')) ids.push(escAttr(attrs.get('id')!))
+        if (attrs.get('epub:type') === 'pagebreak' && attrs.has('id')) {
+          const label = attrs.get('aria-label') ?? ''
+          breaks.push({ id: attrs.get('id')!, label })
+          if (opts.pageNumbers && label) {
+            attrs.set('class', 'pagebreak page-number')
+            return `[${label}]`
+          }
+        }
       },
     })
     const startsChapter = toc.some((t) => t.level === 1)

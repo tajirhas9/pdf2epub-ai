@@ -26,6 +26,7 @@ EDITABLE = (
     "langs",
     "out_dir",
     "keep_work",
+    "page_numbers",
     "use_gpu",
     "ocr_det_model",
     "ocr_engine",

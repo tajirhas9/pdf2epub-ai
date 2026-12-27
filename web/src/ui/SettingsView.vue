@@ -128,6 +128,7 @@ async function save() {
           <input id="s-out" v-model.trim="v.out_dir" type="text" spellcheck="false" />
           <span v-if="pinned('out_dir')" class="hint warn">Set by PDF2EPUB_OUT_DIR in the environment.</span>
         </div>
+        <Switch v-model="v.page_numbers" label="Show original page numbers" hint="Marks where each printed page starts, e.g. [42]. Useful for citing." />
         <Switch v-model="v.keep_work" label="Keep intermediate files" hint="For inspecting pages with `pdf2epub dev` after converting. Uses disk space." />
         <details class="more">
           <summary>Advanced conversion options</summary>

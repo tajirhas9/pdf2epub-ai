@@ -41,7 +41,7 @@ Built for the cases other converters get wrong:
 | pictures placed anywhere, text wrapping around them | detects the page layout first, keeps pictures and captions in reading order |
 | a picture printed across **two facing pages** (spread), incl. scans that lost the gutter | registers both halves and stitches them only when the seam provably matches; otherwise the LLM decides |
 | **mixed scripts** (e.g. English with Arabic verses, inline honorific glyphs) | OCR per line with the right script model, `lang`/`dir` on RTL runs, embedded fonts |
-| running headers/footers, page numbers, side tabs and background photos leaking into text | removed, with print page numbers kept as EPUB page-list markers |
+| running headers/footers, page numbers, side tabs and background photos leaking into text | removed, with print page numbers kept as EPUB page-list markers (`--page-numbers` also shows them in the text) |
 | scanned books whose hidden OCR layer is poor (`M uham m ad`, `com plete`) | treats the hidden layer as a hint only and re-reads the page |
 
 ## Features
@@ -366,6 +366,7 @@ pdf2epub run book.pdf --keep-work             # keep intermediates to inspect th
 | `--llm` / `--no-llm` | AI page review | from config (`llm.enabled`, on) |
 | `-o`, `--output` | output folder, or exact `.epub` path | current folder (`out/` in a checkout) |
 | `--keep-work` | keep intermediate files after success | removed |
+| `--page-numbers` | show the original page numbers in the text, e.g. `[42]`, for citing | off (page list only) |
 | `-v` (before the command) | library logs and a timing table | off |
 
 The terminal shows one line per step with progress and findings, then a summary box:
@@ -557,6 +558,7 @@ reasoning_effort = "low"
 | `langs` | `PDF2EPUB_LANGS` | auto | language hints, e.g. `["en","ar"]` |
 | `out_dir` | `PDF2EPUB_OUT_DIR` | current folder | where EPUBs go |
 | `keep_work` | `PDF2EPUB_KEEP_WORK` | false | keep intermediates after success |
+| `page_numbers` | `PDF2EPUB_PAGE_NUMBERS` | false | show the original page numbers in the text, e.g. `[42]` |
 | `use_gpu` | `PDF2EPUB_USE_GPU` | true | use an NVIDIA GPU when present |
 | `ocr_engine` | `PDF2EPUB_OCR_ENGINE` | auto | text recognition: `apple` (Apple Vision, macOS) / `paddle`; auto = Apple Vision on a Mac |
 | `ocr_det_model` | `PDF2EPUB_OCR_DET_MODEL` | auto | text-line detector (`PP-OCRv5_mobile_det` / `_server_det`) |
