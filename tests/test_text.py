@@ -317,3 +317,77 @@ def test_text_layer_words_between_two_latin_names_in_arabic_line_keep_their_orde
     into the run and came out reversed."""
     words = _printed(("كتب", 0.5), ("Omar", 0.6), ("ثم", 0.7), ("Ali", 0.8), ("قال", 0.9))
     assert [ln.text for ln in lines_from_words(words)] == ["قال Ali ثم Omar كتب"]
+
+
+def _merged_row(*pieces: list[tuple[str, float]]) -> list[str]:
+    """Text of one printed row that the text layer split into several lines."""
+    from pdf2epub.stages.text import merge_row_fragments
+
+    words = [w.model_copy(update={"line": i}) for i, piece in enumerate(pieces) for w in _printed(*piece)]
+    return [ln.text for ln in merge_row_fragments(lines_from_words(words))]
+
+
+def test_split_rtl_row_with_number_range_is_joined_right_to_left():
+    """'عاش الكاتب من عام 1999 - 2005 في المدينة': the pieces '-' and '2005' have no letters and
+    counted as left to right, so the row was joined in reverse."""
+    assert _merged_row(
+        [("1999", 0.66), ("عام", 0.7), ("من", 0.74), ("الكاتب", 0.78), ("عاش", 0.82)],
+        [("-", 0.62)],
+        [("2005", 0.58)],
+        [("المدينة", 0.5), ("في", 0.54)],
+    ) == ["عاش الكاتب من عام 1999 - 2005 في المدينة"]
+
+
+def test_rtl_row_split_next_to_latin_phrase_is_read_right_to_left():
+    """The first piece has as many Latin as Arabic words: alone it looks left to right."""
+    assert _merged_row(
+        [("Tom", 0.62), ("&", 0.66), ("Jerry", 0.7), ("كتاب", 0.74), ("قرأت", 0.78)],
+        [("الكبيرة", 0.46), ("المكتبة", 0.5), ("في", 0.54), ("مشهور", 0.58)],
+    ) == ["قرأت كتاب Tom & Jerry مشهور في المكتبة الكبيرة"]
+
+
+def test_rtl_row_split_inside_latin_phrase_keeps_the_phrase():
+    assert _merged_row(
+        [("Tom", 0.62), ("كتاب", 0.74), ("قرأت", 0.78)],
+        [("مشهور", 0.58), ("&", 0.66), ("Jerry", 0.7)],
+    ) == ["قرأت كتاب Tom & Jerry مشهور"]
+
+
+def test_split_english_row_with_arabic_phrase_stays_left_to_right():
+    assert _merged_row(
+        [("Ibrahim", 0.5), ("السلام", 0.54), ("عليه", 0.58)],
+        [("was", 0.62), ("sent", 0.66)],
+    ) == ["Ibrahim عليه السلام was sent"]
+
+
+def test_ocr_rtl_row_with_number_pieces_is_joined_right_to_left():
+    """OCR lines carry no words; the pieces themselves are ordered."""
+    from pdf2epub.stages.text import merge_row_fragments
+
+    row = [
+        Line("في المدينة", 0.9, BBox(x0=0.50, y0=0.1, x1=0.57, y1=0.12), "arabic"),
+        Line("2005", 0.9, BBox(x0=0.58, y0=0.1, x1=0.61, y1=0.12), "latin"),
+        Line("-", 0.9, BBox(x0=0.62, y0=0.1, x1=0.63, y1=0.12), "latin"),
+        Line("عاش من 1999", 0.9, BBox(x0=0.64, y0=0.1, x1=0.8, y1=0.12), "arabic"),
+    ]
+    assert [ln.text for ln in merge_row_fragments(row)] == ["عاش من 1999 - 2005 في المدينة"]
+
+
+def test_block_lines_without_letters_do_not_turn_rtl_reading_order():
+    """Far-apart pieces of one row stay separate lines; numbers must not tip their order."""
+    from pdf2epub.stages.text import _reading_sorted
+
+    row = [
+        Line("7", 1.0, BBox(x0=0.1, y0=0.1, x1=0.12, y1=0.12), "latin"),
+        Line("الفصل", 1.0, BBox(x0=0.8, y0=0.1, x1=0.9, y1=0.12), "arabic"),
+    ]
+    assert [ln.text for ln in _reading_sorted(row)] == ["الفصل", "7"]
+
+
+def test_drop_cap_stays_glued_in_a_row_with_an_arabic_phrase():
+    from pdf2epub.stages.text import merge_row_fragments
+
+    cap = Word(text="T", bbox=BBox(x0=0.46, y0=0.1, x1=0.49, y1=0.16), line=0)
+    rest = _printed(("he", 0.5), ("Prophet", 0.54), ("السلام", 0.58), ("عليه", 0.62), ("said", 0.66))
+    lines = lines_from_words([cap, *(w.model_copy(update={"line": 1}) for w in rest)])
+    assert [ln.text for ln in merge_row_fragments(lines)] == ["The Prophet عليه السلام said"]

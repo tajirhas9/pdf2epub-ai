@@ -9,7 +9,9 @@ only as a hint to repair unknown words.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from typing import TypeVar
 
 import numpy as np
 from PIL import Image
@@ -51,6 +53,7 @@ class Line:
     bbox: BBox
     script: str
     vertical: bool = False  # rotated text (side label): never part of a horizontal text row
+    words: list[Word] = field(default_factory=list)  # text-layer words; empty for an OCR line
 
 
 class Text:
@@ -201,7 +204,8 @@ def lines_from_words(words: list[Word]) -> list[Line]:
         bbox = ws[0].bbox
         for w in ws[1:]:
             bbox = bbox.union(w.bbox)
-        lines.append(Line(text=text, score=1.0, bbox=bbox, script=dominant_script(text) or "latin", vertical=vertical))
+        script = dominant_script(text) or "latin"
+        lines.append(Line(text=text, score=1.0, bbox=bbox, script=script, vertical=vertical, words=ws))
     return lines
 
 
@@ -216,17 +220,28 @@ def _word_kind(text: str) -> str:
     return "N" if any(c.isdigit() for c in text) else "P"
 
 
-def _logical_order(words: list[Word]) -> list[Word]:
+def _is_rtl(texts: Iterable[str]) -> bool:
+    """Base direction: more words with RTL letters than with letters of other scripts. Numbers and
+    punctuation don't count."""
+    kinds = [_word_kind(w) for text in texts for w in text.split()]
+    return kinds.count("R") > kinds.count("L")
+
+
+_Printed = TypeVar("_Printed", Word, Line)  # anything with a text and a place on the page
+
+
+def _logical_order(words: list[_Printed], rtl: bool | None = None) -> list[_Printed]:
     """Words of one text-layer line in reading order. Sorted left to right, an RTL line comes out
     reversed; so it is read right to left, keeping the opposite-direction runs (a Latin name, an
     Arabic phrase inside English) in their printed direction. The base direction compares letter
     words only, so a number or punctuation never tips a short line ('الفصل 3'). A run continues
     through numbers and punctuation when another word of its direction follows; in an RTL line a
     number also joins the Latin phrase beside it ('Windows 10'), any other number follows the
-    line's direction."""
+    line's direction. `rtl` sets the base direction when more is known than these words."""
     visual = sorted(words, key=lambda w: w.bbox.x0)
     kinds = [_word_kind(w.text) for w in visual]
-    rtl = kinds.count("R") > kinds.count("L")
+    if rtl is None:
+        rtl = kinds.count("R") > kinds.count("L")
     opp = "L" if rtl else "R"
     if opp not in kinds:
         return visual[::-1] if rtl else visual
@@ -246,13 +261,13 @@ def _logical_order(words: list[Word]) -> list[Word]:
             if k == "N" and ((i > 0 and kinds[i - 1] == "L") or (i + 1 < n and kinds[i + 1] == "L")):
                 in_run[i] = True
     # segments in visual order: (is_run, words)
-    segments: list[tuple[bool, list[Word]]] = []
+    segments: list[tuple[bool, list[_Printed]]] = []
     for w, r in zip(visual, in_run, strict=True):
         if segments and segments[-1][0] and r:
             segments[-1][1].append(w)
         else:
             segments.append((r, [w]))
-    out: list[Word] = []
+    out: list[_Printed] = []
     for is_run, ws in segments[::-1] if rtl else segments:
         # a run keeps its own direction; base-direction words read in the line's direction
         if is_run:
@@ -479,8 +494,7 @@ def merge_row_fragments(lines: list[Line], max_gap: float = 2.5) -> list[Line]:
         if len(row) == 1:
             out.append(row[0])
             continue
-        rtl = sum(ln.script in ("arabic", "hebrew") for ln in row) > len(row) / 2
-        row.sort(key=lambda ln: -ln.bbox.x0 if rtl else ln.bbox.x0)
+        row = _logical_order(row, rtl=_is_rtl(ln.text for ln in row))
         box = row[0].bbox
         for ln in row[1:]:
             box = box.union(ln.bbox)
@@ -492,7 +506,16 @@ def merge_row_fragments(lines: list[Line], max_gap: float = 2.5) -> list[Line]:
         for prev, ln in zip(row, row[1:], strict=False):
             drop_cap = prev.bbox.height > 1.8 * lo and len(prev.text) == 1 and prev.text.isalpha()
             text += ("" if drop_cap and ln.text[:1].islower() else " ") + ln.text
-        out.append(Line(text=text, score=min(ln.score for ln in row), bbox=box, script=script))
+        words: list[Word] = []
+        if all(ln.words for ln in row) and len(body) == len(row):  # a drop cap is glued to its word above
+            words = _logical_order([w for ln in row for w in ln.words])
+            if any(_word_kind(w.text) == "R" for w in words):
+                # Each piece was ordered on its own, where it may look left to right or hold only
+                # half of a Latin phrase: order the words of the whole row instead.
+                text = normalize(" ".join(w.text for w in words))
+                if script == "latin":
+                    text = fix_punct_spacing(text)
+        out.append(Line(text=text, score=min(ln.score for ln in row), bbox=box, script=script, words=words))
     return out
 
 
@@ -539,8 +562,8 @@ def _same_row(a: Line, b: Line) -> bool:
 
 
 def _reading_sorted(lines: list[Line]) -> list[Line]:
-    rtl_majority = sum(ln.script in ("arabic", "hebrew") for ln in lines) > len(lines) / 2
-    return sorted(lines, key=lambda ln: (round(ln.bbox.cy * 200), -ln.bbox.x0 if rtl_majority else ln.bbox.x0))
+    rtl = _is_rtl(ln.text for ln in lines)
+    return sorted(lines, key=lambda ln: (round(ln.bbox.cy * 200), -ln.bbox.x0 if rtl else ln.bbox.x0))
 
 
 def glyph_hits_for(block_id: str, lines: list[Line]) -> list[GlyphHit]:
