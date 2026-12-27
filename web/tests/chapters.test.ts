@@ -37,4 +37,21 @@ describe('toChapters', () => {
     expect(ch!.toc.map((t) => t.text)).toEqual(['One', 'Two parts'])
     expect(ch!.pages.map((p) => p.label)).toEqual(['41', '42', 'A&B'])
   })
+
+  it('gives every page break its own id when labels repeat', () => {
+    // Unnumbered front matter falls back to 1, 2, which the printed numbering then uses again.
+    const labels = ['1', '2', '1', '2', '2-2']
+    const chapters = toChapters(
+      labels.map((l, i) => ({ key: `p${i}`, html: `${i === 4 ? '<h1>Next</h1>' : ''}<p>${brk(l)}</p>` })),
+      'Book',
+    )
+    const breaks = chapters.flatMap((c) => c.pages)
+    expect(breaks.map((p) => p.label)).toEqual(labels)
+    expect(breaks[0]!.id).toBe('page-1')
+    expect(new Set(breaks.map((p) => p.id)).size).toBe(labels.length)
+    // the page list points at ids that are really in the text
+    for (const c of chapters) {
+      expect([...c.body.matchAll(/ id="(page-[^"]+)"/g)].map((m) => m[1])).toEqual(c.pages.map((p) => p.id))
+    }
+  })
 })
