@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from pathlib import Path
 
 import pymupdf
@@ -14,8 +15,12 @@ IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp"}
 
 
 def book_id_for(path: Path) -> str:
+    """Name of the work directory and of the output file: the letters and digits of any script,
+    everything else as '-'. Combining marks (Hindi vowel signs, Arabic vowels) belong to their word."""
     stem = path.stem if path.is_file() else path.name
-    return re.sub(r"[^a-z0-9]+", "-", stem.lower()).strip("-") or "book"
+    name = unicodedata.normalize("NFC", stem.lower())  # macOS may give decomposed names
+    slug = "".join(c if c.isalnum() or unicodedata.category(c).startswith("M") else "-" for c in name)
+    return re.sub(r"-+", "-", slug).strip("-") or "book"
 
 
 def image_files(folder: Path) -> list[Path]:
