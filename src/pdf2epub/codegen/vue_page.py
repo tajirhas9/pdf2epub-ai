@@ -187,9 +187,9 @@ class VuePageWriter:
         brk = re.compile(rf'<PageBreak\s+label="{re.escape(esc_attr(page_label(nxt)))}"')
         page_path, nxt_path = self._path(page), self._path(nxt)
         if is_hand_edited(page_path):  # holds the next page's break: it pulled that text in
-            return bool(brk.search(page_path.read_text()))
+            return bool(brk.search(page_path.read_text(encoding="utf-8")))
         if is_hand_edited(nxt_path):  # starts without its own break: it expects to be pulled in
-            return not brk.search(nxt_path.read_text())
+            return not brk.search(nxt_path.read_text(encoding="utf-8"))
         return bool(first.continued and last.continues)
 
     def _path(self, page: Page) -> Path:

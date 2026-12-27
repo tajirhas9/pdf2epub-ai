@@ -40,12 +40,15 @@ def _settings(
     llm: bool | None = None,
     out_dir: Path | None = None,
     ocr_engine: str | None = None,
+    page_numbers: bool | None = None,
 ) -> Settings:
     overrides: dict = {}
     if langs:
         overrides["langs"] = [x.strip() for x in langs.split(",") if x.strip()]
     if keep_work is not None:
         overrides["keep_work"] = keep_work
+    if page_numbers is not None:
+        overrides["page_numbers"] = page_numbers
     if out_dir is not None:
         overrides["out_dir"] = out_dir.expanduser().resolve()
     if ocr_engine:
@@ -59,6 +62,12 @@ def _settings(
 KEEP_WORK_OPT = typer.Option(
     "--keep-work/--no-keep-work",
     help="Keep intermediates after a successful build (default: keep_work in `pdf2epub config`, off).",
+)
+
+PAGE_NUMBERS_OPT = typer.Option(
+    "--page-numbers/--no-page-numbers",
+    help="Show the original page numbers in the text, e.g. [42], for citing "
+    "(default: page_numbers in `pdf2epub config`, off).",
 )
 
 LLM_OPT = typer.Option(
@@ -519,12 +528,13 @@ def build(
     book: Annotated[str | None, typer.Option(help="Book id or source path (default: latest)")] = None,
     output: Annotated[Path | None, OUTPUT_OPT] = None,
     keep_work: Annotated[bool | None, KEEP_WORK_OPT] = None,
+    page_numbers: Annotated[bool | None, PAGE_NUMBERS_OPT] = None,
 ) -> None:
     """Compile the Vue pages into an EPUB (vite build), validate with epubcheck, clean up."""
     from pdf2epub import app as core
 
     out, out_dir = _split_output(output)
-    settings = _settings(keep_work=keep_work, out_dir=out_dir)
+    settings = _settings(keep_work=keep_work, out_dir=out_dir, page_numbers=page_numbers)
     book_dir = core.resolve_book(settings, book)
     _header(f"build {book_dir.name}", [])
     t = time.perf_counter()
@@ -539,6 +549,7 @@ def run(
     output: Annotated[Path | None, OUTPUT_OPT] = None,
     llm: Annotated[bool | None, LLM_OPT] = None,
     keep_work: Annotated[bool | None, KEEP_WORK_OPT] = None,
+    page_numbers: Annotated[bool | None, PAGE_NUMBERS_OPT] = None,
     restart: Annotated[bool, RESTART_OPT] = False,
     ocr_engine: Annotated[str | None, OCR_OPT] = None,
     from_stage: Annotated[str | None, typer.Option(help=FROM_STAGE_HELP + ", build")] = None,
@@ -547,7 +558,9 @@ def run(
     from pdf2epub import app as core
 
     out, out_dir = _split_output(output)
-    settings = _settings(langs, keep_work=keep_work, llm=llm, out_dir=out_dir, ocr_engine=ocr_engine)
+    settings = _settings(
+        langs, keep_work=keep_work, llm=llm, out_dir=out_dir, ocr_engine=ocr_engine, page_numbers=page_numbers
+    )
     _header(source.name, _source_details(source, settings))
     t = time.perf_counter()
     with _reporting() as rep:
