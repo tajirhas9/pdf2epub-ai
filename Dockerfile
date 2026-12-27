@@ -21,7 +21,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     XDG_CONFIG_HOME=/config
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates curl gnupg openjdk-17-jre-headless libgl1 libglib2.0-0 libgomp1 \
+        ca-certificates curl gnupg openjdk-17-jre-headless libgl1 libglib2.0-0 libgomp1 libatomic1 \
     && curl -fsSL https://deb.nodesource.com/setup_${NODE_MAJOR}.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
