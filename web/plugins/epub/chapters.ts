@@ -21,6 +21,7 @@ export function toChapters(pages: RenderedPage[], fallbackTitle: string, opts: C
   let pagesInChapter = 0
   let headingSeq = 0
   const idFile = new Map<string, string>() // escaped element id -> chapter file
+  const breakIds = new Set<string>()
 
   for (const page of pages) {
     const toc: Chapter['toc'] = []
@@ -33,8 +34,10 @@ export function toChapters(pages: RenderedPage[], fallbackTitle: string, opts: C
           if (!attrs.has('id')) attrs.set('id', `h${++headingSeq}`)
           toc.push({ id: attrs.get('id')!, level: Number(m[1]), text: text().replace(/\s+/g, ' ').trim() })
         }
+        const isBreak = attrs.get('epub:type') === 'pagebreak' && attrs.has('id')
+        if (isBreak) attrs.set('id', uniqueId(attrs.get('id')!, breakIds))
         if (attrs.has('id')) ids.push(escAttr(attrs.get('id')!))
-        if (attrs.get('epub:type') === 'pagebreak' && attrs.has('id')) {
+        if (isBreak) {
           const label = attrs.get('aria-label') ?? ''
           breaks.push({ id: attrs.get('id')!, label })
           if (opts.pageNumbers && label) {
@@ -61,6 +64,15 @@ export function toChapters(pages: RenderedPage[], fallbackTitle: string, opts: C
     ch.body = resolveFragments(ch, idFile)
   }
   return chapters
+}
+
+// Page labels repeat: unnumbered front matter falls back to 1, 2, …, and a book may restart its
+// numbering. The label stays as it is, but an id must be unique within the file.
+function uniqueId(id: string, used: Set<string>): string {
+  let unique = id
+  for (let n = 2; used.has(unique); n++) unique = `${id}-${n}`
+  used.add(unique)
+  return unique
 }
 
 // A link target can end up in another chapter file (e.g. a footnote marker merged onto the
