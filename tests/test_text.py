@@ -1,5 +1,5 @@
 from pdf2epub.ir import BBox, BlockType, Word
-from pdf2epub.stages.text import Line, _split_footnote, _too_few_letters, split_glued_words
+from pdf2epub.stages.text import Line, _split_footnote, _too_few_letters, lines_from_words, split_glued_words
 from pdf2epub.textutil import is_known, join_lines, text_layer_quality
 from tests.helpers import block, page
 
@@ -228,3 +228,92 @@ def test_raised_drop_cap_starts_first_line():
         "After the accomplishment of the call, the",
         "proclamation of the Message, and the",
     ]
+
+
+def _printed(*items: tuple[str, float]) -> list[Word]:
+    """Words of one text-layer line from (text, x0) pairs; each is 0.02 of the page wide."""
+    return [Word(text=t, bbox=BBox(x0=x, y0=0.1, x1=x + 0.02, y1=0.12), line=0) for t, x in items]
+
+
+def test_text_layer_line_of_rtl_words_is_read_right_to_left():
+    """Chrome-printed Arabic line: the words sit right to left on the page, so sorting them by x0
+    alone reversed the sentence (verse 37:103-105 came out starting with its last word)."""
+    words = _printed(("فلما", 0.9), ("أسلما", 0.8), ("وتله", 0.7), ("للجبين", 0.6), ("وناديناه", 0.5))
+    assert [ln.text for ln in lines_from_words(words)] == ["فلما أسلما وتله للجبين وناديناه"]
+
+
+def test_text_layer_rtl_line_keeps_latin_and_numbers_left_to_right():
+    """'قال النبي Muhammad Ali عليه السلام في عام 1999' as printed: the Latin name and the year
+    read left to right inside the right-to-left line."""
+    words = _printed(
+        ("قال", 0.9),
+        ("النبي", 0.85),
+        ("Ali", 0.8),
+        ("Muhammad", 0.7),
+        ("عليه", 0.6),
+        ("السلام", 0.5),
+        ("في", 0.4),
+        ("عام", 0.3),
+        ("1999", 0.2),
+    )
+    assert [ln.text for ln in lines_from_words(words)] == ["قال النبي Muhammad Ali عليه السلام في عام 1999"]
+
+
+def test_text_layer_arabic_phrase_inside_english_line_is_read_right_to_left():
+    """'Ibrahim عليه السلام was sent' (the honorific in a Latin book, as in The Sealed Nectar)."""
+    words = _printed(("Ibrahim", 0.1), ("السلام", 0.2), ("عليه", 0.3), ("was", 0.4), ("sent", 0.5))
+    assert [ln.text for ln in lines_from_words(words)] == ["Ibrahim عليه السلام was sent"]
+
+
+def test_text_layer_short_rtl_heading_with_number_is_read_right_to_left():
+    """'الفصل 3' (Chapter 3), a heading printed as '3 الفصل': one RTL word of two used to make the
+    line left to right."""
+    words = _printed(("3", 0.1), ("الفصل", 0.2))
+    assert [ln.text for ln in lines_from_words(words)] == ["الفصل 3"]
+
+
+def test_text_layer_standalone_ampersand_does_not_split_latin_phrase_in_rtl_line():
+    """'قال الطفل مسلسل Tom & Jerry' as printed: '&' ended the run and gave 'Jerry & Tom'."""
+    words = _printed(("Tom", 0.1), ("&", 0.2), ("Jerry", 0.3), ("مسلسل", 0.4), ("قال", 0.5), ("الطفل", 0.6))
+    assert [ln.text for ln in lines_from_words(words)] == ["الطفل قال مسلسل Tom & Jerry"]
+
+
+def test_text_layer_cyrillic_and_greek_names_in_rtl_line_stay_left_to_right():
+    """'قال كاتب Лев Толстой' and 'قال فيلسوف Σωκράτης Πλάτων': non-RTL, non-Latin scripts returned None."""
+    cyr = _printed(("Лев", 0.1), ("Толстой", 0.2), ("كاتب", 0.3), ("قال", 0.4), ("الأديب", 0.5))
+    assert [ln.text for ln in lines_from_words(cyr)] == ["الأديب قال كاتب Лев Толстой"]
+    grk = _printed(("Σωκράτης", 0.1), ("Πλάτων", 0.2), ("فيلسوف", 0.3), ("قال", 0.4), ("الأديب", 0.5))
+    assert [ln.text for ln in lines_from_words(grk)] == ["الأديب قال فيلسوف Σωκράτης Πλάτων"]
+
+
+def test_text_layer_adjacent_numbers_in_rtl_line_follow_line_direction():
+    """'صفحة 12 15' is printed '15 12 صفحة' (12 right of 15); numbers beside no Latin word stay
+    in the line's direction, while 'Windows 10' keeps its own order."""
+    words = _printed(("15", 0.1), ("12", 0.2), ("صفحة", 0.3))
+    assert [ln.text for ln in lines_from_words(words)] == ["صفحة 12 15"]
+    win = _printed(("Windows", 0.1), ("10", 0.2), ("الجديد", 0.3), ("نظام", 0.4))
+    assert [ln.text for ln in lines_from_words(win)] == ["نظام الجديد Windows 10"]
+
+
+def test_text_layer_words_between_two_arabic_words_in_english_line_keep_their_order():
+    """'The word كتاب means book and قلم means pen': the English words between the two Arabic
+    words were pulled into the run and came out reversed."""
+    words = _printed(
+        ("The", 0.1),
+        ("word", 0.2),
+        ("كتاب", 0.3),
+        ("means", 0.4),
+        ("book", 0.5),
+        ("and", 0.6),
+        ("قلم", 0.7),
+        ("means", 0.8),
+        ("pen", 0.9),
+    )
+    assert [ln.text for ln in lines_from_words(words)] == ["The word كتاب means book and قلم means pen"]
+
+
+def test_text_layer_words_between_two_latin_names_in_arabic_line_keep_their_order():
+    """'قال Ali ثم Omar كتب' as printed: the Arabic word between the two Latin names was pulled
+    into the run and came out reversed."""
+    words = _printed(("كتب", 0.5), ("Omar", 0.6), ("ثم", 0.7), ("Ali", 0.8), ("قال", 0.9))
+    assert [ln.text for ln in lines_from_words(words)] == ["قال Ali ثم Omar كتب"]
